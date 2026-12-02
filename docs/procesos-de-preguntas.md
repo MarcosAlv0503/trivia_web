@@ -110,7 +110,7 @@ Se usan las **tareas locales** de la app **Claude Code Desktop**. Se ejecutan en
 
 ### Crear cada tarea
 
-1. En la app de escritorio: pestaña **Code** → **Scheduled** (en la barra lateral o en su menú **More**) → **New task**. Si pregunta, elige **Set up manually** y **Local**.
+1. En la app de escritorio: pestaña **Code** (icono `</>`, arriba a la izquierda; la de al lado es la del chat, cuyas tareas no sirven aquí) → **Scheduled** / **Programadas** (en la barra lateral o en su menú **More**) → **New task** / **Nueva tarea**. Si pregunta, elige **Set up manually** y **Local**.
 2. Rellena:
    - **Name:** p. ej. `preguntas-generar`.
    - **Instructions:** el comando de la tabla de abajo, p. ej. `/questions-generate 42`.
@@ -126,7 +126,7 @@ Se usan las **tareas locales** de la app **Claude Code Desktop**. Se ejecutan en
 
 4. **Comprueba esa primera ejecución:**
    - Que siga los pasos del proceso. La documentación no aclara si una tarea admite `/comando` como instrucción. Si no lo reconoce, cambia la instrucción por `Lee .claude/skills/questions-generate/SKILL.md y sigue sus pasos con estos argumentos: 42` (y lo mismo con cada proceso).
-   - Que haya escrito en producción: `pnpm questions status` debe mostrar los cambios. Si la ejecución no carga el `env` de `.claude/settings.local.json`, el script usaría la BD local sin avisar.
+   - Que trabaje en producción: la salida de sus comandos debe decir `BD: uutsktmxmpmcrekkgoho.supabase.co`. Si dice `BD: local`, la tarea no ha cargado el `env` de `.claude/settings.local.json`: párala. `pnpm questions status` en tu terminal también dice `BD: local`, porque allí esas variables no existen; para ver producción, pídeselo a Claude Code.
 
 ### Calendario recomendado (ajústalo a tu cuota)
 

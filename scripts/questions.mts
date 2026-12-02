@@ -321,4 +321,6 @@ if (!entry || rest.length < entry[0]) {
   console.error("Uso: ver la cabecera de scripts/questions.mts.");
   process.exit(1);
 }
+// Sin SUPABASE_URL se usa la BD local sin ningún otro aviso: que se vea siempre cuál es.
+console.error(`BD: ${local ? "local" : new URL(process.env.SUPABASE_URL!).host}`);
 await entry[1]();
