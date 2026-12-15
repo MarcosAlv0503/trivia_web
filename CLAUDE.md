@@ -82,17 +82,24 @@ Supabase local con la CLI (`supabase start`, requiere Docker). Migraciones versi
   2. Estadísticas por categoría y % de acierto global de cada pregunta (hecho, 2026-10-21; pendiente de que el usuario lo pruebe: perfil, `/dev/ui` > "Estadísticas" y tras responder).
   3. Modo práctica (aplazado el 2026-10-21; se hará más adelante).
   4. Reto diario compartible (mismas preguntas para todos, resultado en cuadritos de color de categoría). Hecho (2026-10-21); pendiente de que el usuario lo pruebe (portada, `/daily`, compartir en móvil y `/dev/ui` > "Reto diario: cuadritos").
-  5. Racha diaria con "regeneración" (recuperarla con un reto extra en 24 h).
-  6. Modo Aguante (hasta fallar 3).
-  7. Cara a cara con cada amigo.
-  8. Logros.
+  5. Racha diaria con "regeneración" (recuperarla con un reto extra en 24 h) y racha compartida con amigos, aparte de la personal (añadida el 2026-11-12; según Duolingo, quien tiene una completa un 22 % más su lección diaria).
+  6. Avisos con la personalidad del ajolote (añadido el 2026-11-12): ampliar el push, hoy solo de duelo, con reto disponible, racha en peligro y "un amigo te ha superado hoy en el reto"; con humor, como mucho uno al día y cada tipo desactivable.
+  7. Modo Aguante (hasta fallar 3).
+  8. Cara a cara con cada amigo.
+  9. Misión en pareja (añadida el 2026-11-12): objetivo semanal común con un amigo (p. ej. "entre los dos, 50 aciertos en Ciencia"), barra compartida y premio para los dos. Primer modo cooperativo.
+  10. "¿Qué dirá la laguna?" (añadido el 2026-11-12): una pregunta de opinión al día, sin respuesta correcta; votas y apuestas cuál será la más votada, y el resultado se revela al día siguiente.
+  11. Logros (al final, para que cubran todo lo anterior).
   - Fuera de la fase: "¿Sabías que…?" (aplazado el 2026-10-17).
-- **Fase 6 — Competición y comunidad:** ligas semanales (~30 por XP, ascenso/descenso); duelo contra desconocido (emparejamiento asíncrono); reto por enlace; invitar por enlace/código; reacciones predefinidas en duelos (sin chat libre); valorar preguntas; rankings; eventos temáticos.
+- **Fase 6 — Competición y comunidad:** ligas semanales (~30 por XP, ascenso/descenso); charcas (añadidas el 2026-11-12: grupos privados con código, como familia, oficina o clase, con su propio ranking semanal del reto diario y la XP y aviso con la ganadora de la semana); duelo contra desconocido (emparejamiento asíncrono); reto por enlace; invitar por enlace/código; reacciones predefinidas en duelos (sin chat libre); valorar preguntas; rankings; eventos temáticos.
 - **Fase 7 — Economía jugable (sin dinero real):** Monedas con ledger; comodines (en solitario, o en duelo con el mismo cupo para ambos); morfos y accesorios del ajolote; Laguna personal decorable y visitable; tienda de compra directa; recompensa diaria fija o gratuita (nunca con Gemas).
 - **Revisión de seguridad (futuro medio, antes de la Fase 8; añadida el 2026-11-05):** cambiar la contraseña de la BD de producción (y actualizar el secreto `SUPABASE_DB_URL` de GitHub) y revisar la ciberseguridad en general: RLS y permisos de tablas y RPC, gestión y rotación de secretos, dependencias y cabeceras de la web.
 - **Fase 8 — Lanzamiento público y monetización:** app en tiendas (Capacitor o Expo, por decidir) con push nativo; Apple (obligatorio en iOS) y Facebook; Gemas tras la capa de pagos (Stripe / RevenueCat, confirmación por webhook); premium sin anuncios; anuncios con consentimiento, preferiblemente recompensados y opcionales; pase de temporada de compra directa.
 - **Fase 9 — Fiesta y tiempo real:** salas en vivo con código (hasta 8); modo TV; tablero clásico con identidad propia; minijuegos (cronología, ¿más o menos?, verdadero/falso relámpago, mapa).
 - **Continuo:** más categorías y preguntas; taller de preguntas de usuarios con revisión.
+- **Ideas para más adelante (sin fase; apuntadas el 2026-11-12, decidir antes de planificarlas):**
+  - Resumen de temporada compartible: mensual y uno grande en diciembre, con categoría estrella, la pregunta más difícil que acertaste, el amigo al que más ganas y un "arquetipo" de jugador.
+  - Meta de la comunidad: objetivo semanal de todos los jugadores juntos que cambia la ilustración de la portada, con premio para quienes aportan. Quizá ligada a la conservación real del ajolote (con sus implicaciones legales y fiscales).
+  - "¿Cuánto me conoces?": 10 preguntas sobre ti con opciones fijas (sin texto libre); tus amigos lo juegan y sale quién te conoce mejor.
 - **No implementar nada de una fase posterior sin que se pida.**
 
 ## Estado y pendientes
