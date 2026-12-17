@@ -18,6 +18,7 @@ Las reglas aprobadas están en [CLAUDE.md](../../CLAUDE.md) ("Reto diario aproba
 | Día nuevo sin terminar | Queda incompleto: no se puede seguir, no da XP y no aparece |
 | XP | Como una rápida en solitario: 10 + la mitad de los puntos |
 | Estadísticas | Cuenta en las estadísticas por categoría y en el % de acierto de cada pregunta |
+| Preguntas vistas | Las preguntas se eligen igual para todos, sin mirar el historial de nadie, pero las servidas cuentan como vistas: los demás modos las evitan después (vista `served_questions`, [preguntas.md](preguntas.md)) |
 | Amigos | "Tus amigos hoy": los amigos aceptados que ya lo han terminado hoy, ordenados por puntos. Solo se ven cuando tú también lo has terminado |
 | Mejor que el X % | Al terminarlo: "Mejor que el X % de hoy" = % de quienes ya lo han terminado hoy (contándote) con menos puntos que tú (estricto), redondeado hacia abajo. Solo si lo han terminado 10 o más y X ≥ 1. Lo calcula `get_daily` |
 | Compartir | Imagen cuadrada (ajolote, título, cuadritos y resultado) y el texto "Reto diario #N: X/7 y P puntos. ¿Me superas? {enlace a la web}"; si hay "Mejor que el X %", "Reto diario #N: X/7 y P puntos. Mejor que el X % de hoy. ¿Me superas? {enlace}". La imagen no lo incluye |

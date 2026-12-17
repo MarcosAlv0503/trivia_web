@@ -47,10 +47,12 @@ Cada modo las elige **al crear** la partida (o la ronda) con sus RPC; todas exig
 
 | Modo | Elige | Sirve | Responde | Documento |
 | --- | --- | --- | --- | --- |
-| Rápida (solitario y local) | `start_quick_match`: de la dificultad elegida; primero las que la cuenta nunca ha visto servidas (al azar) y luego las vistas hace más tiempo | `serve_quick_question` | `answer_quick_question` | [modo-rapido.md](modo-rapido.md) |
-| Reto diario | `start_daily_match` (con `ensure_daily_challenge`): 7 preguntas, una por categoría, solo las traducidas a todos los idiomas | las mismas de la rápida | las mismas de la rápida | [reto-diario.md](reto-diario.md) |
-| Duelo por turnos | `spin_duel_round` con `duel_candidates`: traducidas a los idiomas de ambos y no usadas antes en ese duelo | `serve_duel_question` | `answer_duel_question` | [amigos-y-duelo.md](amigos-y-duelo.md) |
-| Duelo relámpago | `invite_live_duel`: reserva de 60 (mínimo 20), mismas y en el mismo orden para los dos | `serve_live_question` | `answer_live_question` | [duelo-relampago.md](duelo-relampago.md) |
+| Rápida (solitario y local) | `start_quick_match`: de la dificultad elegida; primero las que la cuenta nunca ha visto servidas en ningún modo (al azar) y luego las vistas hace más tiempo | `serve_quick_question` | `answer_quick_question` | [modo-rapido.md](modo-rapido.md) |
+| Reto diario | `start_daily_match` (con `ensure_daily_challenge`): 7 preguntas, una por categoría, solo las traducidas a todos los idiomas; las mismas para todos (no mira el historial de nadie), pero las servidas cuentan como vistas | las mismas de la rápida | las mismas de la rápida | [reto-diario.md](reto-diario.md) |
+| Duelo por turnos | `spin_duel_round` con `duel_candidates`: traducidas a los idiomas de ambos y no usadas antes en ese duelo; categoría al azar y, dentro, primero las que ninguno de los dos ha visto | `serve_duel_question` | `answer_duel_question` | [amigos-y-duelo.md](amigos-y-duelo.md) |
+| Duelo relámpago | `invite_live_duel`: reserva de 60 (mínimo 20), mismas y en el mismo orden para los dos; primero las que ninguno ha visto | `serve_live_question` | `answer_live_question` | [duelo-relampago.md](duelo-relampago.md) |
+
+**Ningún modo repite lo visto en otro.** "Vista" = servida a esa cuenta en cualquier modo, según la vista `served_questions` (abajo). Es una preferencia, no un filtro: si no hay bastantes sin ver, se completan con las vistas hace más tiempo.
 
 El idioma queda fijado al empezar: `quick_matches.locale`, `duel_plays.locale` (por jugador, al girar) y `live_duels.challenger_locale` / `opponent_locale`. Cambiar el idioma del perfil no altera partidas ya creadas.
 
@@ -170,6 +172,10 @@ PK `(question_id, locale)`. El límite de 120 caracteres y la ausencia de repeti
 
 Todas las respuestas dadas en los tres modos (columnas `player_id`, `guest`, `question_id`, `picked`, `is_correct`). Definida en [`question_stats.sql`](../../supabase/migrations/20261021152204_question_stats.sql#L10) con `security_invoker = true` y `revoke all` para el cliente; solo la leen funciones internas. Es la base de `question_hit_rate`, `export_questions` y `category_stats` (este último en [progresion-y-estadisticas.md](progresion-y-estadisticas.md)). `picked` = posición original elegida (1 = correcta, `null` = tiempo agotado); en la rápida, `guest` marca los turnos de los invitados.
 
+### Vista `served_questions`
+
+Todo lo **servido** a cada cuenta en los tres modos (columnas `player_id`, `question_id`, `served_at`), definida en [`served_questions.sql`](../../supabase/migrations/20261217161450_served_questions.sql) con `security_invoker = true` y `revoke all` para el cliente. Une `quick_match_rounds` con `served_at` (atribuidas al dueño de la partida: rápidas y retos, todas las rondas, también los turnos de invitados), `duel_plays` con `served_at` y `live_duel_answers` (cada fila es una pregunta servida, con su `question_id` desde `live_duel_questions`). Lo asignado sin servir no cuenta. La usan `start_quick_match` (la cuenta), `spin_duel_round` e `invite_live_duel` (los dos jugadores): agrupan por pregunta con `max(served_at)` y ordenan `nulls first`. Cada rama filtra por jugador con un índice existente (`quick_matches_owner_idx`, `duel_plays_player_idx`, `live_duel_answers_player_idx`), así que el coste crece con el historial de esos jugadores, no con el de todos.
+
 ### Funciones
 
 Las demás funciones del dominio (`review_questions`, `mark_untranslatable`, reportes y panel) están en [contenido-y-admin.md](contenido-y-admin.md).
@@ -249,6 +255,7 @@ Tipos de lo que devuelven las RPC: [`features/game/quick/types.ts`](../../apps/w
 - [`supabase/tests/quick_matches.test.sql`](../../supabase/tests/quick_matches.test.sql) (pgTAP, 37): importación (lote, reimportar sin duplicar, respuestas repetidas, categoría inexistente, la correcta se guarda la primera); el cliente no lee `questions`, `question_translations` ni las rondas y no importa; `serve_quick_question` no incluye la correcta (claves exactas), sirve 4 respuestas y la categoría en el idioma del perfil; re-servir devuelve la misma; solo salen aprobadas en el idioma de la partida; se evitan las ya vistas.
 - [`supabase/tests/question_pipeline.test.sql`](../../supabase/tests/question_pipeline.test.sql) (19): actualidad caduca a 90 días, reimportar sin `status` conserva el estado, importar un idioma no borra los demás, `is_playable`, formato y estadísticas de `export_questions`, veredictos, `mark_untranslatable`, lo servido indica `topical`, las partidas nuevas solo usan jugables.
 - [`supabase/tests/question_stats.test.sql`](../../supabase/tests/question_stats.test.sql) (12): `question_hit_rate` (sin % con menos de 20, 18 de 20 = 90 %), las respuestas devuelven `hitRate`, `export_questions` cuenta también el relámpago, el cliente no lee la vista ni llama a `question_hit_rate`.
+- [`supabase/tests/served_questions.test.sql`](../../supabase/tests/served_questions.test.sql) (7): el duelo evita lo que quien gira y su rival ya vieron en otro modo; la rápida evita lo visto en un duelo; la reserva del relámpago deja al final lo que alguno ya vio; lo servido en el relámpago y en el reto cuenta como visto; el cliente no lee la vista.
 - Ningún test de duelo ni de relámpago comprueba que lo servido omita la correcta: solo la rápida lo hace.
 
 ## Detalles a tener en cuenta
@@ -262,5 +269,5 @@ Tipos de lo que devuelven las RPC: [`features/game/quick/types.ts`](../../apps/w
 - **Añadir un idioma** toca más de lo que lista [procesos-de-preguntas.md](../procesos-de-preguntas.md): además de las restricciones que enumera, las columnas `live_duels.challenger_locale` y `opponent_locale` y los dos `= 2` fijos de `ensure_daily_challenge` ([`daily_challenge.sql`](../../supabase/migrations/20261021155309_daily_challenge.sql#L71)), o el reto diario dejaría de poder formarse.
 - **Añadir una categoría:** migración con `insert` en `categories` y `category_translations` (todos los idiomas), icono en `components/category-icon.tsx` (sin él sale el genérico) y sus ids en los skills. Los pasos están en [procesos-de-preguntas.md](../procesos-de-preguntas.md).
 - **Una categoría sin nombre en el idioma del juego** deja fuera sus preguntas en ese idioma (lo exigen `start_quick_match`, `invite_live_duel`, `ensure_daily_challenge` y `duel_candidates`).
-- **Rendimiento (`shortcut` conocido):** `start_quick_match` e `invite_live_duel` ordenan todas las candidatas de la dificultad; `export_questions` devuelve el banco entero en un solo JSON y cada comando de `scripts/questions.mts` lo descarga. Basta para decenas de miles; muestrear o paginar si crece.
+- **Rendimiento (`shortcut` conocido):** `start_quick_match` e `invite_live_duel` ordenan todas las candidatas de la dificultad y agrupan todo el historial servido de sus jugadores (`served_questions`); `export_questions` devuelve el banco entero en un solo JSON y cada comando de `scripts/questions.mts` lo descarga. Basta para decenas de miles; muestrear o paginar si crece.
 - **Cambiar las constantes** (15 s, margen de 2 s, reserva de 60) exige migración nueva con la función completa; `QUICK` y `SCORING` en `game-core` son espejos que hay que mantener a mano.

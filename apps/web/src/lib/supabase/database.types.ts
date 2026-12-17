@@ -953,6 +953,15 @@ export type Database = {
         ComputedFields: never;
         Relationships: [];
       };
+      served_questions: {
+        Row: {
+          player_id: string | null;
+          question_id: string | null;
+          served_at: string | null;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
     };
     Functions: {
       admin_review_question: {

@@ -1,14 +1,14 @@
 # Base de datos
 
-Postgres 17 de Supabase. Todo el esquema sale de las 22 migraciones de [`supabase/migrations`](../../supabase/migrations). En producción las aplica el CI (ver [infraestructura-y-ci.md](infraestructura-y-ci.md)). Este documento recoge lo transversal: cómo está montada la seguridad, los límites de peticiones, los códigos de error y el mapa de tablas y funciones. El detalle de cada tabla y de cada RPC está en el documento de su módulo.
+Postgres 17 de Supabase. Todo el esquema sale de las 25 migraciones de [`supabase/migrations`](../../supabase/migrations). En producción las aplica el CI (ver [infraestructura-y-ci.md](infraestructura-y-ci.md)). Este documento recoge lo transversal: cómo está montada la seguridad, los límites de peticiones, los códigos de error y el mapa de tablas y funciones. El detalle de cada tabla y de cada RPC está en el documento de su módulo.
 
 ## Visión general
 
 | Objeto                  | Cantidad | Notas                                                                           |
 | ----------------------- | -------- | ------------------------------------------------------------------------------- |
 | Tablas (`public`)       | 26       | Todas con RLS. El cliente solo puede tocar 5 directamente (ver más abajo).      |
-| Vistas                  | 1        | `question_answers`, interna (sin permisos para el cliente).                     |
-| Funciones               | 80       | 38 RPC para el cliente, 5 solo para `service_role`, 30 internas y 7 de trigger. |
+| Vistas                  | 2        | `question_answers` y `served_questions`, internas (sin permisos para el cliente). |
+| Funciones               | 81       | 39 RPC para el cliente, 5 solo para `service_role`, 30 internas y 7 de trigger. |
 | Triggers                | 11       | Límites de peticiones, XP, nombres de usuario, push y `updated_at`.             |
 | Políticas RLS           | 8        | Solo en las 5 tablas que el cliente lee o escribe directamente.                 |
 | Tareas de pg_cron       | 1        | `warn-duel-deadlines`, cada 15 min.                                             |
@@ -114,7 +114,7 @@ El resto de tablas (21) no tiene ningún permiso para el cliente: preguntas, par
   - Internas: `revoke execute ... from public, anon, authenticated` (por ejemplo `notify`, `grant_xp`, `expire_duels`).
   - Solo para scripts: `grant execute ... to service_role` (`import_questions`, `export_questions`, `review_questions`, `mark_untranslatable`, `retention_stats`).
 - Postgres concede `execute` a `public` al crear una función. Por eso **toda función nueva necesita su `revoke`**; si no, cualquiera podría llamarla por `/rest/v1/rpc/...`.
-- El linter de Supabase avisa de las 38 RPC con "Signed-In Users Can Execute SECURITY DEFINER Function": también es intencionado, porque son la API del juego.
+- El linter de Supabase avisa de las 39 RPC con "Signed-In Users Can Execute SECURITY DEFINER Function": también es intencionado, porque son la API del juego.
 
 ### Quién llama
 
@@ -197,6 +197,7 @@ Las funciones lanzan `raise exception '<mensaje>' using errcode = ..., hint = '<
 - **Realtime.** La publicación `supabase_realtime` incluye `notifications` ([L55](../../supabase/migrations/20261016165743_friends_and_duels.sql#L55)) y `live_duels` ([L170](../../supabase/migrations/20261021141452_live_duels.sql#L170)). Realtime respeta RLS, así que cada cliente solo recibe sus filas. Realtime envía la fila entera, así que esas tablas no guardan nada secreto: las preguntas y respuestas del relámpago van en tablas aparte.
 - **Push.** Al insertar un aviso de tipo `duel_turn` o `duel_deadline` en `notifications`, el trigger `notifications_send_push` ([L95](../../supabase/migrations/20261018174952_push_notifications.sql#L95)) llama a `send_push`. Esta lee los dos secretos del Vault (si falta alguno, no hace nada) y llama a la Edge Function `push` con `pg_net`, de forma asíncrona y tras el commit. El resto de avisos, como la invitación al relámpago, no generan push. Ver [avisos-pwa-y-push.md](avisos-pwa-y-push.md).
 - **Vista [`question_answers`](../../supabase/migrations/20261021152204_question_stats.sql#L10)** (`security_invoker`): une las respuestas de los tres modos (tiempo agotado = fallo). La usan `category_stats`, `question_hit_rate` y `export_questions`. No tiene permisos para el cliente. Ver [progresion-y-estadisticas.md](progresion-y-estadisticas.md) y [preguntas.md](preguntas.md).
+- **Vista [`served_questions`](../../supabase/migrations/20261217161450_served_questions.sql)** (`security_invoker`): todo lo **servido** a cada cuenta en los tres modos (`player_id`, `question_id`, `served_at`; en la rápida y el reto, todas las rondas de sus partidas). Es el historial con el que `start_quick_match`, `spin_duel_round` e `invite_live_duel` evitan repetir preguntas. Cada rama filtra por jugador con su índice (`quick_matches_owner_idx`, `duel_plays_player_idx`, `live_duel_answers_player_idx`). No tiene permisos para el cliente. Ver [preguntas.md](preguntas.md).
 - **Ledger de XP.** `xp_events` guarda una fila por jugador y partida; `profiles.xp` es una copia del total para no sumarlo en cada lista. Solo lo escriben los triggers de fin de partida.
 
 ## Funciones por documento
@@ -209,7 +210,7 @@ Cada función está documentada en el documento de su módulo. Leyenda: RPC = la
 | [legal-y-privacidad.md](legal-y-privacidad.md)               | —                                                                                                                                                                                                                                       | script `retention_stats`                                                                                                                                                      |
 | [preguntas.md](preguntas.md)                                 | —                                                                                                                                                                                                                                       | `is_playable`, `question_hit_rate`; scripts `import_questions`, `export_questions`                                                                                           |
 | [contenido-y-admin.md](contenido-y-admin.md)                 | `report_quick_question`, `report_duel_question`, `is_admin`, `admin_review_queue`, `admin_review_question`, `admin_update_question`                                                                                                     | `file_question_report`, `require_admin`; scripts `review_questions`, `mark_untranslatable`                                                                                   |
-| [modo-rapido.md](modo-rapido.md)                             | `start_quick_match`, `get_quick_match`, `serve_quick_question`, `answer_quick_question`                                                                                                                                                 | `answer_points` (fórmula de puntos, también la usa el duelo)                                                                                                                  |
+| [modo-rapido.md](modo-rapido.md)                             | `start_quick_match`, `get_quick_match`, `serve_quick_question`, `answer_quick_question`, `open_quick_match`                                                                                                                                               | `answer_points` (fórmula de puntos, también la usa el duelo)                                                                                                                  |
 | [reto-diario.md](reto-diario.md)                             | `start_daily_match`, `get_daily`                                                                                                                                                                                                        | `ensure_daily_challenge`, `daily_today`, `daily_result`                                                                                                                       |
 | [amigos-y-duelo.md](amigos-y-duelo.md)                       | `search_players`, `send_friend_request`, `respond_friend_request`, `remove_friend`, `list_friends`, `touch_presence`, `start_duel`, `spin_duel_round`, `serve_duel_question`, `answer_duel_question`, `get_duel`, `list_duels`, `decline_duel`, `surrender_duel` | `are_friends`, `presence_of`, `can_decline_duel`, `duel_candidates`, `duel_next_action`, `duel_result`, `expire_duels`, `lock_active_duel`                                   |
 | [duelo-relampago.md](duelo-relampago.md)                     | `invite_live_duel`, `answer_live_invite`, `cancel_live_duel`, `get_live_duel`, `serve_live_question`, `answer_live_question`                                                                                                             | `live_busy`, `live_clock_end`, `live_ms`, `live_player_done`, `live_player_summary`, `live_points`, `settle_live_duels`                                                      |
@@ -234,7 +235,10 @@ grep -l "function public.answer_quick_question" supabase/migrations/*.sql | tail
 | `get_quick_match`                                                                                | `quick_matches`                | `xp_and_levels`                     |
 | `list_friends` (3)                                                                               | `friends_and_duels`            | `live_duels`                        |
 | `serve_quick_question` (3)                                                                       | `quick_matches`                | `daily_challenge`                   |
-| `start_quick_match` (3)                                                                          | `quick_matches`                | `question_pipeline`                 |
+| `start_quick_match` (4)                                                                          | `quick_matches`                | `served_questions`                  |
+| `spin_duel_round`                                                                                | `friends_and_duels`            | `served_questions`                  |
+| `invite_live_duel`                                                                               | `live_duels`                   | `served_questions`                  |
+| `get_daily`                                                                                      | `daily_challenge`              | `daily_better_than`                 |
 | `serve_duel_question`, `duel_candidates`                                                         | `friends_and_duels`            | `question_pipeline`                 |
 | `start_duel`, `duel_next_action`                                                                 | `friends_and_duels`            | `duel_round_count_and_limit`        |
 | `import_questions`                                                                               | `questions`                    | `question_pipeline`                 |
@@ -273,6 +277,9 @@ Nunca se edita una migración ya subida: cualquier cambio va en una nueva. Si re
 | 20  | [`20261021144234_live_clock_pause`](../../supabase/migrations/20261021144234_live_clock_pause.sql)                                              | El reloj del relámpago se para solo lo que tarda de verdad la siguiente pregunta (máx. 1 s).     |
 | 21  | [`20261021152204_question_stats`](../../supabase/migrations/20261021152204_question_stats.sql)                                                  | Vista de respuestas, estadísticas por categoría y % de acierto de cada pregunta.                 |
 | 22  | [`20261021155309_daily_challenge`](../../supabase/migrations/20261021155309_daily_challenge.sql)                                                | Reto diario como partida rápida enlazada al día.                                                 |
+| 23  | [`20261217155847_open_quick_match`](../../supabase/migrations/20261217155847_open_quick_match.sql)                                              | Continuar desde la portada la rápida a medias más reciente (menos de 24 h).                      |
+| 24  | [`20261217161014_daily_better_than`](../../supabase/migrations/20261217161014_daily_better_than.sql)                                            | "Mejor que el X % de hoy" en el reto diario.                                                     |
+| 25  | [`20261217161450_served_questions`](../../supabase/migrations/20261217161450_served_questions.sql)                                              | Historial único de preguntas servidas: ningún modo repite lo visto en otro.                      |
 
 ## Trabajar con la base de datos
 
@@ -310,7 +317,7 @@ Para comprobar que producción coincide con el repo, compara `select version fro
 
 ## Detalles a tener en cuenta
 
-- **Avisos del linter de Supabase.** "RLS Enabled No Policy" (21 tablas) y "Signed-In Users Can Execute SECURITY DEFINER Function" (38 RPC) son intencionados: no los "arregles". "Extension in Public" avisa de que `pg_net` está en el esquema `public` porque se creó sin `with schema extensions` ([L6](../../supabase/migrations/20261018174952_push_notifications.sql#L6)); es un aviso menor y moverla exige una migración nueva. "Leaked Password Protection Disabled" no aplica: solo hay login social.
+- **Avisos del linter de Supabase.** "RLS Enabled No Policy" (21 tablas) y "Signed-In Users Can Execute SECURITY DEFINER Function" (39 RPC) son intencionados: no los "arregles". "Extension in Public" avisa de que `pg_net` está en el esquema `public` porque se creó sin `with schema extensions` ([L6](../../supabase/migrations/20261018174952_push_notifications.sql#L6)); es un aviso menor y moverla exige una migración nueva. "Leaked Password Protection Disabled" no aplica: solo hay login social.
 - **Toda RPC nueva:** `security definer`, `set search_path = ''`, comprobar al llamante (`current_player_id()` o `require_admin()`), `revoke execute ... from public, anon` y `grant execute ... to authenticated`. Si es interna, quítasela también a `authenticated`.
 - **No guardes secretos en tablas publicadas en Realtime**: se envía la fila entera a quien pueda leerla.
 - **Las preguntas de producción no se suben al repo** (es público): el seed es solo para desarrollo y el contenido real se genera en producción con los procesos ([contenido-y-admin.md](contenido-y-admin.md)).
