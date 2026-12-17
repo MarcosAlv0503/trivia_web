@@ -19,7 +19,8 @@ Las reglas aprobadas están en [CLAUDE.md](../../CLAUDE.md) ("Reto diario aproba
 | XP | Como una rápida en solitario: 10 + la mitad de los puntos |
 | Estadísticas | Cuenta en las estadísticas por categoría y en el % de acierto de cada pregunta |
 | Amigos | "Tus amigos hoy": los amigos aceptados que ya lo han terminado hoy, ordenados por puntos. Solo se ven cuando tú también lo has terminado |
-| Compartir | Imagen cuadrada (ajolote, título, cuadritos y resultado) y el texto "Reto diario #N: X/7 y P puntos. ¿Me superas? {enlace a la web}" |
+| Mejor que el X % | Al terminarlo: "Mejor que el X % de hoy" = % de quienes ya lo han terminado hoy (contándote) con menos puntos que tú (estricto), redondeado hacia abajo. Solo si lo han terminado 10 o más y X ≥ 1. Lo calcula `get_daily` |
+| Compartir | Imagen cuadrada (ajolote, título, cuadritos y resultado) y el texto "Reto diario #N: X/7 y P puntos. ¿Me superas? {enlace a la web}"; si hay "Mejor que el X %", "Reto diario #N: X/7 y P puntos. Mejor que el X % de hoy. ¿Me superas? {enlace}". La imagen no lo incluye |
 
 Estados de un jugador en el día:
 
@@ -46,9 +47,10 @@ stateDiagram-v2
 2. **"Jugar" o "Continuar"** envía el formulario a la server action [startDaily](../../apps/web/src/features/daily/actions.ts#L7), que llama a `start_daily_match` y hace `redirect('/daily')`. Si la RPC falla lanza un `Error`: sale la página de error global de Next ([global-error.tsx](../../apps/web/src/app/global-error.tsx), que también avisa a Sentry).
 3. **`/daily`** ([page.tsx](../../apps/web/src/app/daily/page.tsx#L8), servidor): `requireProfile()` y `get_daily`. Sin partida, redirige a `/`; sin terminar, monta [QuickGame](../../apps/web/src/features/game/quick/quick-game.tsx#L27) con `daily`; terminada, pinta [DailyResults](../../apps/web/src/features/daily/daily-results.tsx#L18).
 4. **Jugar**: es el [modo rápido](modo-rapido.md) con 1 jugador (sin pantalla de pase): `get_quick_match`, `serve_quick_question` y `answer_quick_question` sobre la partida del reto. `QuickGame` recibe `daily` y cambia el final: al llegar a `results` no pinta `QuickResults`, sino que hace `router.refresh()` y enseña la mascota botando hasta que la página vuelve a pedirse al servidor y muestra `DailyResults`.
-5. **Resultados** (`DailyResults`): mascota, cuadritos grandes, "X/7 · P puntos", `XpGain` con la XP ganada, "Tus amigos hoy" (avatar, nombre con su nivel, cuadritos pequeños y puntos; o "Ninguno de tus amigos lo ha jugado todavía") y el botón de compartir. El sonido `win` suena solo la primera vez que se ve (`useOutcomeOnce("daily:<id>")`); no hay animación de pantalla completa.
+5. **Resultados** (`DailyResults`): mascota, cuadritos grandes, "X/7 · P puntos", "Mejor que el X % de hoy" (si `betterThan` no es nulo), `XpGain` con la XP ganada, "Tus amigos hoy" (avatar, nombre con su nivel, cuadritos pequeños y puntos; o "Ninguno de tus amigos lo ha jugado todavía") y el botón de compartir. El sonido `win` suena solo la primera vez que se ve (`useOutcomeOnce("daily:<id>")`); no hay animación de pantalla completa.
 6. **Compartir** ([ShareButton](../../apps/web/src/features/daily/share-button.tsx#L13)):
    - Al montarse pide `GET /daily/image` y guarda el PNG como `reto-<número>.png`. Se pide de antemano porque Safari solo deja abrir el menú de compartir justo al tocar, sin esperas entre medias.
+   - El texto es `Daily.shareText`, o `Daily.shareTextBetter` cuando hay `betterThan`.
    - Al pulsar: si `navigator.canShare({ files })` lo admite, abre el menú del sistema con la imagen y el texto; si no, descarga la imagen, copia el texto al portapapeles y avisa ("Imagen descargada y texto copiado").
    - Cerrar el menú sin elegir nada (`AbortError`) no es un error. Si la imagen no carga, el botón queda desactivado y sale "No se ha podido compartir".
    - El texto lleva `window.location.origin` como enlace; no hay enlace al reto concreto.
@@ -93,7 +95,7 @@ Todas con `search_path = ''`. Definidas en [daily_challenge](../../supabase/migr
 | `ensure_daily_challenge()` ([L43](../../supabase/migrations/20261021155309_daily_challenge.sql#L43)) | ninguno | fila de `daily_challenges` | `start_daily_match` y `get_daily` | Devuelve el reto de hoy; si no existe, lo crea (ver abajo). `security definer`. Sin `execute` para el cliente |
 | `start_daily_match()` ([L104](../../supabase/migrations/20261021155309_daily_challenge.sql#L104)) | ninguno | `uuid` (id de la partida) | Server action `startDaily` | Empieza o retoma el reto de hoy del jugador. `security definer` |
 | `daily_result(m, viewer_locale)` ([L148](../../supabase/migrations/20261021155309_daily_challenge.sql#L148)) | `m quick_matches`, `viewer_locale text` | `jsonb` | `get_daily` | Resultado de una partida del reto. `stable`. Sin `execute` para el cliente |
-| `get_daily()` ([L172](../../supabase/migrations/20261021155309_daily_challenge.sql#L172)) | ninguno | `jsonb` | Portada, `/daily` y `/daily/image` | Número del reto, partida del jugador y amigos que ya lo terminaron. `security definer`; `execute` para `authenticated` |
+| `get_daily()` ([vigente](../../supabase/migrations/20261217161014_daily_better_than.sql)) | ninguno | `jsonb` | Portada, `/daily` y `/daily/image` | Número del reto, partida del jugador (con `betterThan` si la ha terminado) y amigos que ya lo terminaron. `security definer`; `execute` para `authenticated`. Primera versión en [daily_challenge L172](../../supabase/migrations/20261021155309_daily_challenge.sql#L172) |
 | `serve_quick_question(match_id)` ([L216](../../supabase/migrations/20261021155309_daily_challenge.sql#L216)) | `match_id uuid` | `jsonb` | `QuickGame` | Redefinida: ahora rechaza un reto de un día pasado con `daily_expired`. El resto, igual que en el [modo rápido](modo-rapido.md) |
 
 `start_daily_match` y `get_daily` tienen `execute` solo para `authenticated`.
@@ -118,12 +120,14 @@ Todas con `search_path = ''`. Definidas en [daily_challenge](../../supabase/migr
 
 ```text
 { number,
-  match: null o { score, correct, rounds: [{ categoryId, name, color, correct }], id, finished, xp: { gained, total } o null },
+  match: null o { score, correct, rounds: [{ categoryId, name, color, correct }], id, finished, xp: { gained, total } o null,
+           betterThan (solo terminada): entero o null },
   friends: [{ score, correct, rounds, id, username, avatarId, xp }] }
 ```
 
 - `rounds[].correct` es `null` hasta responder; `name` va en el idioma de quien mira (no en el de la partida del amigo).
 - `match.xp` sale de `xp_gain` y es `null` hasta terminar ([progresion-y-estadisticas.md](progresion-y-estadisticas.md)).
+- `betterThan` solo aparece con la partida terminada: `100 * (terminados hoy con menos puntos) / (terminados hoy)` en división entera; `null` si han terminado menos de 10 o sale 0. Recalcula en cada llamada las puntuaciones de todos los terminados del día (índice `quick_matches_daily_idx` y las rondas por su clave; atajo anotado en la migración).
 - `friends` está vacío mientras el jugador no ha terminado. Después incluye a los amigos aceptados (en cualquier sentido de la amistad) con su partida de hoy terminada, ordenados por puntos (desc.) y nombre. Su `xp` es el total del perfil (para la insignia de nivel), no la ganada en el reto.
 
 Errores:
@@ -154,7 +158,7 @@ No hay Realtime ni `pg_cron`: el reto se crea cuando alguien lo pide.
 
 ## Tests
 
-- pgTAP [daily_challenge.test.sql](../../supabase/tests/daily_challenge.test.sql) (`pnpm db:test`, 17 comprobaciones): el número cuenta desde el primer reto (hoy es el #2 si ayer hubo el #1) y sin partida; una pregunta de cada una de las 7 categorías; dificultades 2 + 3 + 2 de fácil a difícil; no se repiten las preguntas del reto anterior ni entran las que no están en todos los idiomas; un solo intento (empezar dos veces devuelve la misma partida); misma lista y orden de preguntas para dos jugadores de distinto idioma; 7 cuadritos al terminar, con el nombre de la categoría en el idioma de quien mira; terminado y con XP; los amigos solo salen a quien ya terminó, solo si ellos terminaron y solo si son amigos; un reto de ayer sin terminar da `reto caducado`; un reto no admite dificultad; el cliente no lee `daily_challenges`.
+- pgTAP [daily_challenge.test.sql](../../supabase/tests/daily_challenge.test.sql) (`pnpm db:test`, 20 comprobaciones): el número cuenta desde el primer reto (hoy es el #2 si ayer hubo el #1) y sin partida; una pregunta de cada una de las 7 categorías; dificultades 2 + 3 + 2 de fácil a difícil; no se repiten las preguntas del reto anterior ni entran las que no están en todos los idiomas; un solo intento (empezar dos veces devuelve la misma partida); misma lista y orden de preguntas para dos jugadores de distinto idioma; 7 cuadritos al terminar, con el nombre de la categoría en el idioma de quien mira; terminado y con XP; los amigos solo salen a quien ya terminó, solo si ellos terminaron y solo si son amigos; un reto de ayer sin terminar da `reto caducado`; un reto no admite dificultad; el cliente no lee `daily_challenges`; "Mejor que el X %" (no sale con menos de 10 terminados ni por debajo del 1 %; 81 % con 9 de 11 por debajo, sin contar el empate). Al empezar borra, dentro de su transacción, los retos que hubiera en la BD local.
 - Lo común con la rápida (reloj, puntos, XP) se prueba en [quick_matches.test.sql](../../supabase/tests/quick_matches.test.sql) y [xp.test.sql](../../supabase/tests/xp.test.sql) ([modo-rapido.md](modo-rapido.md)).
 - Sin cubrir: el relleno de dificultad cuando falta una pregunta de la que toca, la concurrencia del bloqueo, responder pasada la medianoche, y todo el cliente (tarjeta, cuadritos, compartir, imagen).
 

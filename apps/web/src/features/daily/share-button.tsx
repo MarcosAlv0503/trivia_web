@@ -4,13 +4,19 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { buttonClassName } from "@/components/button";
 
-type Props = { number: number; correct: number; total: number; points: number };
+type Props = {
+  number: number;
+  correct: number;
+  total: number;
+  points: number;
+  betterThan: number | null;
+};
 
 /**
  * Comparte la imagen del resultado (/daily/image) con una frase y el enlace. Con el menú de compartir del sistema si
  * admite archivos (móvil); si no, descarga la imagen y copia la frase.
  */
-export function ShareButton({ number, correct, total, points }: Props) {
+export function ShareButton({ number, correct, total, points, betterThan }: Props) {
   const t = useTranslations("Daily");
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
@@ -33,7 +39,11 @@ export function ShareButton({ number, correct, total, points }: Props) {
 
   async function share() {
     if (!file) return;
-    const text = t("shareText", { number, correct, total, points, url: window.location.origin });
+    const url = window.location.origin;
+    const text =
+      betterThan === null
+        ? t("shareText", { number, correct, total, points, url })
+        : t("shareTextBetter", { number, correct, total, points, percent: betterThan, url });
     try {
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], text });

@@ -1,9 +1,12 @@
 -- Reto diario. Se ejecuta con `pnpm db:test`; todo se deshace al final.
 begin;
-select plan(17);
+select plan(20);
 
 -- Fixtures (como postgres) -------------------------------------------------------------------------
 update public.questions set status = 'rejected';
+-- Los retos que ya hubiera (p. ej. jugando en local) cambiarían la numeración; se deshace con el rollback.
+delete from public.quick_matches where daily_day is not null;
+delete from public.daily_challenges;
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'alice@test.local'),
   ('00000000-0000-0000-0000-00000000000b', 'bob@test.local'),
@@ -107,6 +110,29 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 select public.start_daily_match();
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select is(jsonb_array_length(public.get_daily() -> 'friends'), 1, 'quien no es amigo no sale');
+
+-- "Mejor que el X % de hoy" ------------------------------------------------------------------------
+select is(public.get_daily() #>> '{match,betterThan}', null, 'con menos de 10 que lo hayan terminado no sale');
+-- 11 terminados: alice con 105, otro con 105 (no cuenta: tiene que ser menos) y 9 con 0 (bob entre ellos).
+reset role;
+update public.quick_match_rounds set points = 15 where match_id = current_setting('test.alice')::uuid;
+update public.quick_match_rounds set points = 0 where match_id = current_setting('test.bob')::uuid;
+insert into auth.users (id, email)
+select format('00000000-0000-0000-0000-0000000001%s', lpad(i::text, 2, '0'))::uuid, format('p%s@test.local', i)
+from generate_series(1, 9) as i;
+insert into public.quick_matches (id, owner_id, locale, player_count, daily_day, finished_at)
+select format('00000000-0000-0000-0000-0000000002%s', lpad(i::text, 2, '0'))::uuid,
+  format('00000000-0000-0000-0000-0000000001%s', lpad(i::text, 2, '0'))::uuid, 'es', 1, public.daily_today(), now()
+from generate_series(1, 9) as i;
+insert into public.quick_match_rounds (match_id, position, question_id, answer_order, points)
+select format('00000000-0000-0000-0000-0000000002%s', lpad(i::text, 2, '0'))::uuid, 0,
+  (select id from public.questions where external_id = 'd-geography-easy-a'), '{1,2}', case when i = 1 then 105 else 0 end
+from generate_series(1, 9) as i;
+set local role authenticated;
+select is((public.get_daily() #>> '{match,betterThan}')::integer, 81,
+  'mejor que el 81 %: 9 de 11 con menos puntos (estricto), redondeado hacia abajo');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select is(public.get_daily() #>> '{match,betterThan}', null, 'si no supera a nadie (menos del 1 %) no sale');
 
 -- Días pasados -------------------------------------------------------------------------------------
 reset role;

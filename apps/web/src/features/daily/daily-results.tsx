@@ -52,6 +52,11 @@ export function DailyResults({
         <p className="font-display text-2xl font-bold">
           {t("result", { correct: match.correct, total, points: match.score })}
         </p>
+        {match.betterThan != null && (
+          <p className="font-bold text-fg-muted">
+            {t("betterThan", { percent: match.betterThan })}
+          </p>
+        )}
         {match.xp && <XpGain {...match.xp} />}
       </div>
 
@@ -91,6 +96,7 @@ export function DailyResults({
           correct={match.correct}
           total={total}
           points={match.score}
+          betterThan={match.betterThan ?? null}
         />
       </div>
     </main>
