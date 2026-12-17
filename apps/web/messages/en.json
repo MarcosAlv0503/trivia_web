@@ -103,6 +103,9 @@
     "summary": "{questions} questions · {seconds} s",
     "tagline": "Solo or with friends on this device",
     "play": "Play!",
+    "continue": "Continue",
+    "newMatch": "New game",
+    "progress": "Question {n} of {total}",
     "back": "Back",
     "difficulty": "Difficulty",
     "difficulties": {
@@ -145,7 +148,8 @@
     "rematch": "Rematch",
     "home": "Home",
     "exit": "Exit",
-    "exitConfirm": "Leave the game? You’ll lose your progress.",
+    "exitConfirm": "Leave the game? You can continue it from the home screen for 24 hours.",
+    "exitConfirmDaily": "Leave the challenge? You can continue it from the home screen today.",
     "keepPlaying": "Keep playing",
     "next": "Next",
     "hitRate": "{rate}% of players get this right"

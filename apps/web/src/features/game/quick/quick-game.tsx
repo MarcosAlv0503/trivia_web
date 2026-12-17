@@ -191,7 +191,7 @@ export function QuickGame({ matchId, daily = false }: { matchId: string; daily?:
     const player = match.players[seatOf(match.nextPosition, playerCount)]!;
     return (
       <Centered>
-        <GameHeader>
+        <GameHeader daily={daily}>
           <span className="font-bold text-fg-muted">
             {t("round", { round: roundOf(match.nextPosition, playerCount), total: perPlayer })}
           </span>
@@ -219,7 +219,7 @@ export function QuickGame({ matchId, daily = false }: { matchId: string; daily?:
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 p-4 sm:p-6">
-      <GameHeader>
+      <GameHeader daily={daily}>
         <span className="font-bold text-fg-muted">
           {t("round", { round: roundOf(question.position, playerCount), total: perPlayer })}
         </span>
@@ -274,15 +274,15 @@ function Centered({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Cabecera de la partida con el botón de salir (pide confirmación: salir abandona la partida). */
-function GameHeader({ children }: { children: React.ReactNode }) {
+/** Cabecera de la partida con el botón de salir (pide confirmación; la partida se puede continuar desde la portada). */
+function GameHeader({ daily, children }: { daily: boolean; children: React.ReactNode }) {
   const t = useTranslations("Quick");
   const [confirming, setConfirming] = useState(false);
 
   if (confirming) {
     return (
       <div className="flex w-full flex-col gap-3 rounded-card bg-surface p-4 sticker">
-        <p className="font-bold">{t("exitConfirm")}</p>
+        <p className="font-bold">{t(daily ? "exitConfirmDaily" : "exitConfirm")}</p>
         <div className="flex gap-3">
           <Link href="/" className={buttonClassName("danger")}>
             {t("exit")}

@@ -10,6 +10,7 @@ import type { DuelSummary } from "@/features/duel/types";
 import { DailyCard } from "@/features/daily/daily-card";
 import type { Daily } from "@/features/daily/types";
 import type { FriendLists } from "@/features/friends/types";
+import type { QuickMatch } from "@/features/game/quick/types";
 import { HomeIntro } from "@/features/home/home-intro";
 import { LegalLinks } from "@/features/legal/legal-links";
 import { Avatar } from "@/features/profile/avatar";
@@ -42,19 +43,31 @@ export default async function HomePage({
   const profile = await getOwnProfile();
   if (!profile) redirect("/onboarding");
   const { supabase } = await getAuthContext();
-  const [t, tProgress, tQuick, tDuel, tLive, { data: duels }, { data: friends }, { data: daily }] =
-    await Promise.all([
-      getTranslations("Home"),
-      getTranslations("Progress"),
-      getTranslations("Quick"),
-      getTranslations("Duel"),
-      getTranslations("Live"),
-      supabase.rpc("list_duels"),
-      supabase.rpc("list_friends"),
-      supabase.rpc("get_daily"),
-    ]);
+  const [
+    t,
+    tProgress,
+    tQuick,
+    tDuel,
+    tLive,
+    { data: duels },
+    { data: friends },
+    { data: daily },
+    { data: openQuick },
+  ] = await Promise.all([
+    getTranslations("Home"),
+    getTranslations("Progress"),
+    getTranslations("Quick"),
+    getTranslations("Duel"),
+    getTranslations("Live"),
+    supabase.rpc("list_duels"),
+    supabase.rpc("list_friends"),
+    supabase.rpc("get_daily"),
+    supabase.rpc("open_quick_match"),
+  ]);
   const incoming = (friends as unknown as FriendLists | null)?.incoming.length ?? 0;
   const { level } = levelProgress(profile.xp);
+  // Rápida a medias (la más reciente, de menos de 24 h): la tarjeta ofrece continuarla.
+  const open = openQuick as unknown as QuickMatch | null;
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center gap-8 p-6">
@@ -92,17 +105,47 @@ export default async function HomePage({
           <QuickIcon size={30} />
           {tQuick("title")}
         </h2>
-        <p className="font-bold text-fg-muted">
-          {tQuick("summary", {
-            questions: QUICK.questionsPerPlayer,
-            seconds: QUICK.secondsPerQuestion,
-          })}
-          <br />
-          {tQuick("tagline")}
-        </p>
-        <Link href="/play/quick" className={buttonClassName("play", "self-end")}>
-          {tQuick("play")}
-        </Link>
+        {open && open.nextPosition !== null ? (
+          <>
+            <p className="font-bold text-fg-muted">
+              {open.difficulty && tQuick(`difficulties.${open.difficulty}`)}
+              {" · "}
+              {tQuick("progress", { n: open.nextPosition + 1, total: open.total })}
+            </p>
+            <ul className="flex flex-wrap gap-2">
+              {open.players.map((p) => (
+                <li
+                  key={p.seat}
+                  className="flex items-center gap-2 rounded-full bg-surface-2 py-1 pr-3 pl-1 font-bold"
+                >
+                  <Avatar id={p.avatarId} size={28} />
+                  {p.name}
+                </li>
+              ))}
+            </ul>
+            <Link href={`/play/quick/${open.id}`} className={buttonClassName("play", "self-end")}>
+              {tQuick("continue")}
+            </Link>
+            {/* Empezar otra descarta esta: solo se ofrece la más reciente. */}
+            <Link href="/play/quick" className="self-end font-bold text-fg-muted underline">
+              {tQuick("newMatch")}
+            </Link>
+          </>
+        ) : (
+          <>
+            <p className="font-bold text-fg-muted">
+              {tQuick("summary", {
+                questions: QUICK.questionsPerPlayer,
+                seconds: QUICK.secondsPerQuestion,
+              })}
+              <br />
+              {tQuick("tagline")}
+            </p>
+            <Link href="/play/quick" className={buttonClassName("play", "self-end")}>
+              {tQuick("play")}
+            </Link>
+          </>
+        )}
       </section>
 
       <section className="flex w-full flex-col gap-3 rounded-card bg-surface p-5 sticker">

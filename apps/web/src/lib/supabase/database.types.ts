@@ -1158,6 +1158,7 @@ export type Database = {
         Args: { actor: string; notification_kind: string; related_duel?: string; target: string };
         Returns: undefined;
       };
+      open_quick_match: { Args: Record<PropertyKey, never>; Returns: Json };
       presence_of: { Args: { target: string; viewer: string }; Returns: string };
       question_hit_rate: { Args: { question_id: string }; Returns: number };
       remember_guest: {

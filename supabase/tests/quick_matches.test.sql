@@ -1,6 +1,6 @@
 -- Preguntas, importación y RPC del modo rápido. Se ejecuta con `pnpm db:test`; todo se deshace al final.
 begin;
-select plan(37);
+select plan(40);
 
 -- Fixtures (como postgres) -------------------------------------------------------------------------
 -- Las preguntas que ya hubiera (p. ej. el seed local) se retiran para que el test no dependa del contenido.
@@ -214,6 +214,30 @@ select throws_like(
   $$ select public.start_quick_match('easy', array[current_setting('test.guest')::uuid, current_setting('test.guest')::uuid]) $$,
   'invitados no válidos', 'no se puede repetir un invitado'
 );
+
+-- Continuar desde la portada: solo la rápida más reciente, si sigue a medias y empezó hace menos de 24 h.
+-- Todo el test corre en una transacción (mismo now()): las fechas se fijan a mano.
+reset role;
+update public.quick_matches set created_at = now() - interval '1 hour'
+where owner_id = '00000000-0000-0000-0000-00000000000a';
+update public.quick_matches set created_at = now() - interval '10 minutes' where id = current_setting('test.duo')::uuid;
+set local role authenticated;
+select is(
+  public.open_quick_match() - 'players' - 'xp' - 'difficulty',
+  jsonb_build_object('id', current_setting('test.duo'), 'total', 14, 'nextPosition', 1),
+  'se ofrece la rápida a medias más reciente, con su progreso'
+);
+reset role;
+update public.quick_matches set created_at = now() - interval '5 minutes' where id = current_setting('test.solo')::uuid;
+set local role authenticated;
+select is(public.open_quick_match(), null, 'si la más reciente está terminada, no se ofrece ninguna');
+reset role;
+update public.quick_matches set created_at = now() - interval '25 hours'
+where owner_id = '00000000-0000-0000-0000-00000000000a';
+update public.quick_matches set created_at = now() - interval '24 hours 1 minute'
+where id = current_setting('test.duo')::uuid;
+set local role authenticated;
+select is(public.open_quick_match(), null, 'pasadas 24 h desde que empezó, no se ofrece');
 
 -- Otros usuarios -------------------------------------------------------------------------------------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);

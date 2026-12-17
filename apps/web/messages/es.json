@@ -103,6 +103,9 @@
     "summary": "{questions} preguntas · {seconds} s",
     "tagline": "Solo o con amigos en este dispositivo",
     "play": "¡Jugar!",
+    "continue": "Continuar",
+    "newMatch": "Nueva partida",
+    "progress": "Pregunta {n} de {total}",
     "back": "Volver",
     "difficulty": "Dificultad",
     "difficulties": {
@@ -145,7 +148,8 @@
     "rematch": "Revancha",
     "home": "Inicio",
     "exit": "Salir",
-    "exitConfirm": "¿Salir de la partida? Perderás el progreso.",
+    "exitConfirm": "¿Salir de la partida? Podrás continuarla desde la portada durante 24 h.",
+    "exitConfirmDaily": "¿Salir del reto? Podrás continuarlo hoy desde la portada.",
     "keepPlaying": "Seguir jugando",
     "next": "Siguiente",
     "hitRate": "Acierta el {rate} % de los jugadores"
