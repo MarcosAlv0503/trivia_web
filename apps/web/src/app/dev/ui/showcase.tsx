@@ -7,6 +7,7 @@ import { AnalogClock } from "@/components/analog-clock";
 import { buttonClassName } from "@/components/button";
 import { Mascot } from "@/components/mascot";
 import { QuestionCard } from "@/components/question-card";
+import { ResultBoxes } from "@/components/result-boxes";
 import { Wheel } from "@/components/wheel";
 import { AnswerFeedback } from "@/features/game/answer-feedback";
 import { MatchOutcome } from "@/features/game/match-outcome";
@@ -318,6 +319,17 @@ export function Showcase() {
         {outcome && (
           <MatchOutcome kind={outcome.kind} names={outcome.names} onDone={() => setOutcome(null)} />
         )}
+      </section>
+
+      <section className="grid max-w-md gap-4">
+        <h2 className="text-2xl font-bold">Cajas de resultado</h2>
+        <p className="text-fg-muted">
+          Acierto, fallo, sin responder (tiempo agotado o cerrada) y pendiente. Tamaños: rápida y
+          duelo (16–18), relámpago en partida (14).
+        </p>
+        <ResultBoxes marks={["hit", "miss", "none", "hit", null, null, null]} size={18} />
+        <ResultBoxes marks={["hit", "hit", "miss"]} size={16} />
+        <ResultBoxes marks={["miss", "hit", "none", "hit", "hit"]} size={14} />
       </section>
 
       <section className="grid gap-4">

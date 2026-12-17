@@ -449,6 +449,7 @@ export type Database = {
         Row: {
           challenger_id: string;
           challenger_locale: string;
+          challenger_recent: string[];
           challenger_score: number;
           created_at: string;
           difficulty: string;
@@ -456,6 +457,7 @@ export type Database = {
           id: string;
           opponent_id: string;
           opponent_locale: string;
+          opponent_recent: string[];
           opponent_score: number;
           question_count: number;
           starts_at: string | null;
@@ -465,6 +467,7 @@ export type Database = {
         Insert: {
           challenger_id: string;
           challenger_locale: string;
+          challenger_recent?: string[];
           challenger_score?: number;
           created_at?: string;
           difficulty: string;
@@ -472,6 +475,7 @@ export type Database = {
           id?: string;
           opponent_id: string;
           opponent_locale: string;
+          opponent_recent?: string[];
           opponent_score?: number;
           question_count?: number;
           starts_at?: string | null;
@@ -480,6 +484,7 @@ export type Database = {
         Update: {
           challenger_id?: string;
           challenger_locale?: string;
+          challenger_recent?: string[];
           challenger_score?: number;
           created_at?: string;
           difficulty?: string;
@@ -487,6 +492,7 @@ export type Database = {
           id?: string;
           opponent_id?: string;
           opponent_locale?: string;
+          opponent_recent?: string[];
           opponent_score?: number;
           question_count?: number;
           starts_at?: string | null;
@@ -984,6 +990,10 @@ export type Database = {
       answer_live_question: {
         Args: { choice: number; duel_id: string; question_position: number };
         Returns: Json;
+      };
+      answer_mark: {
+        Args: { answered_at: string; chosen: number; is_correct: boolean };
+        Returns: string;
       };
       answer_points: {
         Args: { elapsed_ms: number; hit: boolean; time_limit_ms: number };

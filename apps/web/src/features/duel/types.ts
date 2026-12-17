@@ -1,3 +1,4 @@
+import type { AnswerMark } from "@/components/result-boxes";
 import type { Difficulty, DuelRounds } from "@trivia/game-core";
 import type { XpGained } from "@/features/progress/xp-gain";
 
@@ -37,6 +38,9 @@ export type Duel = {
     category: DuelCategory;
     myPoints: number | null;
     opponentPoints: number | null;
+    /** Por pregunta de la ronda; `null` si ese jugador aún no la ha empezado. */
+    myResults: AnswerMark[] | null;
+    opponentResults: AnswerMark[] | null;
   }[];
   categories: DuelCategory[];
 };

@@ -11,6 +11,7 @@ import { buttonClassName } from "@/components/button";
 import { CloseIcon } from "@/components/icons";
 import { Mascot } from "@/components/mascot";
 import { QuestionCard } from "@/components/question-card";
+import { markOf, padMarks, ResultBoxes, type AnswerMark } from "@/components/result-boxes";
 import { AnswerFeedback } from "@/features/game/answer-feedback";
 import { MatchOutcome, useOutcomeOnce } from "@/features/game/match-outcome";
 import { playSound } from "@/features/game/sfx";
@@ -38,6 +39,7 @@ const TICK_MS = 100;
 
 /** Reloj de partida congelado (destello, esperas) o en marcha desde `at` (performance.now()). */
 type Clock = { ms: number; at: number; running: boolean };
+type Recent = { me: AnswerMark[]; rival: AnswerMark[] };
 
 const clockLeft = (clock: Clock, now: number) =>
   clock.running ? Math.max(0, clock.ms - (now - clock.at)) : clock.ms;
@@ -55,6 +57,7 @@ export function LiveGame({ duelId }: { duelId: string }) {
   const [chosen, setChosen] = useState<number>();
   const [result, setResult] = useState<LiveAnswerResult | null>(null);
   const [scores, setScores] = useState({ me: 0, rival: 0 });
+  const [recent, setRecent] = useState<Recent>({ me: [], rival: [] });
   const [clock, setClock] = useState<Clock>({ ms: LIVE.matchMs, at: 0, running: false });
   // Fin de la cuenta atrás o de la invitación, en performance.now().
   const [deadline, setDeadline] = useState(0);
@@ -80,6 +83,7 @@ export function LiveGame({ duelId }: { duelId: string }) {
     const loaded = data as unknown as LiveDuel;
     setDuel(loaded);
     setScores({ me: loaded.me.score, rival: loaded.opponent.score });
+    setRecent({ me: loaded.me.recent, rival: loaded.opponent.recent });
     return loaded;
   }
 
@@ -156,6 +160,10 @@ export function LiveGame({ duelId }: { duelId: string }) {
     const answered = data as unknown as LiveAnswerResult;
     setResult(answered);
     setScores((s) => ({ ...s, me: s.me + answered.points }));
+    setRecent((r) => ({
+      ...r,
+      me: [...r.me, markOf(answered.isCorrect, choice !== null)].slice(-LIVE.recentMarks),
+    }));
     setPhase("reveal");
   }
 
@@ -182,11 +190,21 @@ export function LiveGame({ duelId }: { duelId: string }) {
 
   // Marcador del rival y cambios de estado en vivo. Solo llegan las filas de las partidas propias (RLS).
   const onChange = useEffectEvent(
-    (row: { status: string; challenger_score: number; opponent_score: number }) => {
+    (row: {
+      status: string;
+      challenger_score: number;
+      opponent_score: number;
+      challenger_recent: AnswerMark[];
+      opponent_recent: AnswerMark[];
+    }) => {
       if (!duel) return;
       setScores((s) => ({
         ...s,
         rival: duel.isChallenger ? row.opponent_score : row.challenger_score,
+      }));
+      setRecent((r) => ({
+        ...r,
+        rival: duel.isChallenger ? row.opponent_recent : row.challenger_recent,
       }));
       if ((phase === "invite" || phase === "waiting") && row.status !== duel.status) void refresh();
     },
@@ -362,7 +380,7 @@ export function LiveGame({ duelId }: { duelId: string }) {
     const seconds = Math.max(1, Math.ceil((deadline - now) / 1000));
     return (
       <Centered>
-        <Scoreboard me={duel.me} rival={rival} scores={scores} label={t("you")} />
+        <Scoreboard me={duel.me} rival={rival} scores={scores} recent={recent} label={t("you")} />
         <p className="text-lg font-bold text-fg-muted">{t("getReady")}</p>
         <motion.p
           key={seconds}
@@ -403,6 +421,7 @@ export function LiveGame({ duelId }: { duelId: string }) {
                 <span className="text-sm text-fg-muted">
                   {t("correctCount", { correct: player.correct, answered: player.answered })}
                 </span>
+                <ResultBoxes marks={padMarks(player.recent, LIVE.recentMarks)} size={18} />
               </div>
             ))}
           </div>
@@ -437,7 +456,7 @@ export function LiveGame({ duelId }: { duelId: string }) {
   if (phase === "waiting") {
     return (
       <Centered>
-        <Scoreboard me={duel.me} rival={rival} scores={scores} label={t("you")}>
+        <Scoreboard me={duel.me} rival={rival} scores={scores} recent={recent} label={t("you")}>
           {clockView}
         </Scoreboard>
         <p className="font-display text-3xl font-bold text-ko">{t("timeUp")}</p>
@@ -457,7 +476,7 @@ export function LiveGame({ duelId }: { duelId: string }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 p-4 sm:p-6">
       <ExitButton />
-      <Scoreboard me={duel.me} rival={rival} scores={scores} label={t("you")}>
+      <Scoreboard me={duel.me} rival={rival} scores={scores} recent={recent} label={t("you")}>
         {clockView}
       </Scoreboard>
       <QuestionCard
@@ -497,25 +516,42 @@ function Scoreboard({
   me,
   rival,
   scores,
+  recent,
   label,
   children,
 }: {
   me: LivePlayer;
   rival: LivePlayer;
   scores: { me: number; rival: number };
+  recent: Recent;
   label: string;
   children?: React.ReactNode;
 }) {
   return (
     <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2">
-      <PlayerScore name={label} avatarId={me.avatarId} score={scores.me} />
+      <PlayerScore name={label} avatarId={me.avatarId} score={scores.me} marks={recent.me} />
       {children ?? <span />}
-      <PlayerScore name={rival.username} avatarId={rival.avatarId} score={scores.rival} />
+      <PlayerScore
+        name={rival.username}
+        avatarId={rival.avatarId}
+        score={scores.rival}
+        marks={recent.rival}
+      />
     </div>
   );
 }
 
-function PlayerScore({ name, avatarId, score }: { name: string; avatarId: string; score: number }) {
+function PlayerScore({
+  name,
+  avatarId,
+  score,
+  marks,
+}: {
+  name: string;
+  avatarId: string;
+  score: number;
+  marks: AnswerMark[];
+}) {
   return (
     <div className="flex min-w-0 flex-col items-center gap-1">
       <Avatar id={avatarId} size={48} />
@@ -528,6 +564,7 @@ function PlayerScore({ name, avatarId, score }: { name: string; avatarId: string
       >
         {score}
       </motion.span>
+      <ResultBoxes marks={padMarks(marks, LIVE.recentMarks)} size={14} />
     </div>
   );
 }

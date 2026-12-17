@@ -1,4 +1,5 @@
 import type { Difficulty } from "@trivia/game-core";
+import type { AnswerMark } from "@/components/result-boxes";
 import type { XpGained } from "@/features/progress/xp-gain";
 
 // Forma de lo que devuelven las RPC del modo rápido (los tipos generados solo dicen `Json`).
@@ -9,6 +10,8 @@ export type QuickPlayer = {
   avatarId: string;
   score: number;
   correct: number;
+  /** Sus preguntas en orden (las 7 de cada jugador). */
+  results: AnswerMark[];
 };
 
 export type QuickMatch = {

@@ -9,6 +9,7 @@ import { phaseAfterReveal, roundOf, seatOf } from "@trivia/game-core";
 import { buttonClassName } from "@/components/button";
 import { Mascot } from "@/components/mascot";
 import { QuestionCard } from "@/components/question-card";
+import { markOf, ResultBoxes } from "@/components/result-boxes";
 import { AnswerFeedback } from "@/features/game/answer-feedback";
 import { ReportQuestion, type ReportReason } from "@/features/game/report-question";
 import { useQuestionTimer } from "@/features/game/use-question-timer";
@@ -89,6 +90,11 @@ export function QuickGame({ matchId, daily = false }: { matchId: string; daily?:
                   ...p,
                   score: p.score + answered.points,
                   correct: p.correct + Number(answered.isCorrect),
+                  results: p.results.map((mark, i) =>
+                    i === Math.floor(question.position / m.players.length)
+                      ? markOf(answered.isCorrect, choice !== null)
+                      : mark,
+                  ),
                 }
               : p,
           ),
@@ -337,8 +343,9 @@ function Scoreboard({ players, current }: { players: QuickPlayer[]; current: num
           }`}
         >
           <Avatar id={p.avatarId} size={36} />
-          <span className="font-bold">{p.name}</span>
-          <span className="ml-auto font-display font-bold">{t("score", { points: p.score })}</span>
+          <span className="min-w-0 flex-1 truncate font-bold">{p.name}</span>
+          <ResultBoxes marks={p.results} size={16} />
+          <span className="font-display font-bold">{t("score", { points: p.score })}</span>
         </li>
       ))}
     </ul>

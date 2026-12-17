@@ -1,6 +1,6 @@
 # Base de datos
 
-Postgres 17 de Supabase. Todo el esquema sale de las 27 migraciones de [`supabase/migrations`](../../supabase/migrations). En producción las aplica el CI (ver [infraestructura-y-ci.md](infraestructura-y-ci.md)). Este documento recoge lo transversal: cómo está montada la seguridad, los límites de peticiones, los códigos de error y el mapa de tablas y funciones. El detalle de cada tabla y de cada RPC está en el documento de su módulo.
+Postgres 17 de Supabase. Todo el esquema sale de las 28 migraciones de [`supabase/migrations`](../../supabase/migrations). En producción las aplica el CI (ver [infraestructura-y-ci.md](infraestructura-y-ci.md)). Este documento recoge lo transversal: cómo está montada la seguridad, los límites de peticiones, los códigos de error y el mapa de tablas y funciones. El detalle de cada tabla y de cada RPC está en el documento de su módulo.
 
 ## Visión general
 
@@ -8,7 +8,7 @@ Postgres 17 de Supabase. Todo el esquema sale de las 27 migraciones de [`supabas
 | ----------------------- | -------- | ------------------------------------------------------------------------------- |
 | Tablas (`public`)       | 26       | Todas con RLS. El cliente solo puede tocar 5 directamente (ver más abajo).      |
 | Vistas                  | 2        | `question_answers` y `served_questions`, internas (sin permisos para el cliente). |
-| Funciones               | 82       | 40 RPC para el cliente, 5 solo para `service_role`, 30 internas y 7 de trigger. |
+| Funciones               | 83       | 40 RPC para el cliente, 5 solo para `service_role`, 31 internas y 7 de trigger. |
 | Triggers                | 11       | Límites de peticiones, XP, nombres de usuario, push y `updated_at`.             |
 | Políticas RLS           | 8        | Solo en las 5 tablas que el cliente lee o escribe directamente.                 |
 | Tareas de pg_cron       | 1        | `warn-duel-deadlines`, cada 15 min.                                             |
@@ -210,7 +210,7 @@ Cada función está documentada en el documento de su módulo. Leyenda: RPC = la
 | [legal-y-privacidad.md](legal-y-privacidad.md)               | —                                                                                                                                                                                                                                       | script `retention_stats`                                                                                                                                                      |
 | [preguntas.md](preguntas.md)                                 | —                                                                                                                                                                                                                                       | `is_playable`, `question_hit_rate`; scripts `import_questions`, `export_questions`                                                                                           |
 | [contenido-y-admin.md](contenido-y-admin.md)                 | `report_quick_question`, `report_duel_question`, `is_admin`, `admin_review_queue`, `admin_review_question`, `admin_update_question`                                                                                                     | `file_question_report`, `require_admin`; scripts `review_questions`, `mark_untranslatable`                                                                                   |
-| [modo-rapido.md](modo-rapido.md)                             | `start_quick_match`, `get_quick_match`, `serve_quick_question`, `answer_quick_question`, `open_quick_match`                                                                                                                                               | `answer_points` (fórmula de puntos, también la usa el duelo)                                                                                                                  |
+| [modo-rapido.md](modo-rapido.md)                             | `start_quick_match`, `get_quick_match`, `serve_quick_question`, `answer_quick_question`, `open_quick_match`                                                                                                                                               | `answer_points` (fórmula de puntos, también la usa el duelo), `answer_mark` (caja de resultado, también en el duelo y el relámpago)                                                                                                                  |
 | [reto-diario.md](reto-diario.md)                             | `start_daily_match`, `get_daily`, `close_started_daily`                                                                                                                                                                                                      | `ensure_daily_challenge`, `daily_today`, `daily_result`                                                                                                                       |
 | [amigos-y-duelo.md](amigos-y-duelo.md)                       | `search_players`, `send_friend_request`, `respond_friend_request`, `remove_friend`, `list_friends`, `touch_presence`, `start_duel`, `spin_duel_round`, `serve_duel_question`, `answer_duel_question`, `get_duel`, `list_duels`, `decline_duel`, `surrender_duel` | `are_friends`, `presence_of`, `can_decline_duel`, `duel_candidates`, `duel_next_action`, `duel_result`, `expire_duels`, `lock_active_duel`                                   |
 | [duelo-relampago.md](duelo-relampago.md)                     | `invite_live_duel`, `answer_live_invite`, `cancel_live_duel`, `get_live_duel`, `serve_live_question`, `answer_live_question`                                                                                                             | `live_busy`, `live_clock_end`, `live_ms`, `live_player_done`, `live_player_summary`, `live_points`, `settle_live_duels`                                                      |
@@ -231,8 +231,10 @@ grep -l "function public.answer_quick_question" supabase/migrations/*.sql | tail
 | `answer_duel_question` (4 versiones)                                                             | `friends_and_duels`            | `question_stats`                    |
 | `answer_quick_question` (4)                                                                      | `quick_matches`                | `quick_extended_time`               |
 | `export_questions` (4)                                                                           | `question_pipeline`            | `question_stats`                    |
-| `get_duel` (3), `list_duels` (3), `search_players` (3)                                           | `friends_and_duels`            | `xp_and_levels`                     |
-| `get_quick_match` (3)                                                                            | `quick_matches`                | `quick_extended_time`               |
+| `get_duel` (4)                                                                                   | `friends_and_duels`            | `answer_marks`                      |
+| `list_duels` (3), `search_players` (3)                                                           | `friends_and_duels`            | `xp_and_levels`                     |
+| `get_quick_match` (4)                                                                            | `quick_matches`                | `answer_marks`                      |
+| `answer_live_question`, `live_player_summary`                                                    | `live_duels`                   | `answer_marks`                      |
 | `list_friends` (3)                                                                               | `friends_and_duels`            | `live_duels`                        |
 | `serve_quick_question` (5)                                                                       | `quick_matches`                | `leaving_counts_as_failed`          |
 | `serve_live_question`                                                                            | `live_duels`                   | `leaving_counts_as_failed`          |
@@ -284,6 +286,7 @@ Nunca se edita una migración ya subida: cualquier cambio va en una nueva. Si re
 | 25  | [`20261217161450_served_questions`](../../supabase/migrations/20261217161450_served_questions.sql)                                              | Historial único de preguntas servidas: ningún modo repite lo visto en otro.                      |
 | 26  | [`20261217161842_quick_extended_time`](../../supabase/migrations/20261217161842_quick_extended_time.sql) | Tiempo ampliado (30 s) en la rápida; la partida guarda su tiempo por pregunta. |
 | 27  | [`20261217171821_leaving_counts_as_failed`](../../supabase/migrations/20261217171821_leaving_counts_as_failed.sql) | Salir a mitad: en los duelos la pregunta en pantalla cuenta como fallada; el reto diario se cierra. |
+| 28  | [`20261217174337_answer_marks`](../../supabase/migrations/20261217174337_answer_marks.sql) | Cajas de resultado de cada pregunta junto a los puntos (rápida, duelo y relámpago). |
 
 ## Trabajar con la base de datos
 

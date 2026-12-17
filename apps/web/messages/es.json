@@ -297,6 +297,12 @@
     "legendarySub": "Empate entre dos titanes",
     "skip": "Toca para continuar"
   },
+  "Results": {
+    "hit": "Acierto",
+    "miss": "Fallo",
+    "none": "Sin responder",
+    "pending": "Pendiente"
+  },
   "Report": {
     "button": "Reportar pregunta",
     "title": "¿Qué le pasa a esta pregunta?",

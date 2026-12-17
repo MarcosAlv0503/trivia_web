@@ -17,6 +17,7 @@ import { Mascot } from "@/components/mascot";
 import { QuestionCard } from "@/components/question-card";
 import { BackLink } from "@/components/back-link";
 import { CategoryIcon } from "@/components/category-icon";
+import { padMarks, ResultBoxes } from "@/components/result-boxes";
 import { Wheel } from "@/components/wheel";
 import { AnswerFeedback } from "@/features/game/answer-feedback";
 import { MatchOutcome, useOutcomeOnce } from "@/features/game/match-outcome";
@@ -323,7 +324,7 @@ export function DuelGame({ duelId }: { duelId: string }) {
         {rounds.map((round, i) => (
           <li
             key={i}
-            className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-2 rounded-2xl bg-surface px-3 py-2"
+            className="grid grid-cols-[2.5rem_1fr] items-center gap-x-2 gap-y-1.5 rounded-2xl bg-surface px-3 py-2"
           >
             <span className="font-display font-bold text-fg-muted">
               {t("round", { round: i + 1 })}
@@ -342,9 +343,22 @@ export function DuelGame({ duelId }: { duelId: string }) {
               <span />
             )}
             {round && (
-              <span className="font-display font-bold tabular-nums">
-                {round.myPoints ?? "—"} · {round.opponentPoints ?? "—"}
-              </span>
+              <div className="col-span-2 flex items-center justify-between gap-2 font-display font-bold tabular-nums">
+                <span className="flex items-center gap-2">
+                  <ResultBoxes
+                    marks={padMarks(round.myResults, DUEL.questionsPerRound)}
+                    size={18}
+                  />
+                  {round.myPoints ?? "—"}
+                </span>
+                <span className="flex items-center gap-2">
+                  {round.opponentPoints ?? "—"}
+                  <ResultBoxes
+                    marks={padMarks(round.opponentResults, DUEL.questionsPerRound)}
+                    size={18}
+                  />
+                </span>
+              </div>
             )}
           </li>
         ))}

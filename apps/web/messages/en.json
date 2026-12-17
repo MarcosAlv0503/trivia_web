@@ -297,6 +297,12 @@
     "legendarySub": "A draw between two titans",
     "skip": "Tap to continue"
   },
+  "Results": {
+    "hit": "Correct",
+    "miss": "Wrong",
+    "none": "Not answered",
+    "pending": "Pending"
+  },
   "Report": {
     "button": "Report question",
     "title": "What's wrong with this question?",

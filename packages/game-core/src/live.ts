@@ -13,6 +13,8 @@ export const LIVE = {
    */
   maxPauseMs: 1_000,
   inviteSeconds: 30,
+  /** Cajas de resultado que se ven de cada jugador: sus últimas respuestas. */
+  recentMarks: 5,
   countdownMs: 3_000,
   correct: 10,
   fastBonus: 3,

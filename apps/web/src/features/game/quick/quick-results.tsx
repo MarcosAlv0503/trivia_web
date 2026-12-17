@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { legendaryThreshold, localOutcome, rankPlayers, usesExtendedTime } from "@trivia/game-core";
 import { buttonClassName } from "@/components/button";
 import { Mascot } from "@/components/mascot";
+import { ResultBoxes } from "@/components/result-boxes";
 import { MatchOutcome, useOutcomeOnce } from "@/features/game/match-outcome";
 import { playSound } from "@/features/game/sfx";
 import { Avatar } from "@/features/profile/avatar";
@@ -75,8 +76,9 @@ export function QuickResults({ match }: { match: QuickMatch }) {
                 </span>
               )}
               <Avatar id={p.avatarId} size={44} />
-              <div className="flex min-w-0 flex-col">
+              <div className="flex min-w-0 flex-col gap-1">
                 <span className="truncate font-display text-lg font-bold">{p.name}</span>
+                <ResultBoxes marks={p.results} size={18} />
                 <span className="text-sm text-fg-muted">
                   {t("correctCount", { count: p.correct, total: perPlayer })}
                 </span>

@@ -98,6 +98,7 @@ Duelo relámpago ([duelo-relampago.md](duelo-relampago.md)). Solo la constante [
 | `revealMs` | 700 | Destello tras responder; pasado este tiempo `live-game.tsx` pide la siguiente pregunta (o espera al rival si se acabó tu reloj) |
 | `maxPauseMs` | 1 000 | Pausa máxima del reloj entre responder y recibir la siguiente pregunta. Sin uso en la web |
 | `inviteSeconds` | 30 | Caducidad de la invitación; la usa `notification-toasts.tsx` para la cuenta atrás del aviso |
+| `recentMarks` | 5 | Cajas de resultado que se ven de cada jugador (sus últimas respuestas). Espejo de `recent_size` en `answer_live_question` ([answer_marks](../../supabase/migrations/20261217174337_answer_marks.sql)) |
 | `countdownMs` | 3 000 | Cuenta atrás antes de empezar. Sin uso en la web: el cliente cuenta desde el `startsInMs` que devuelve el servidor |
 | `correct`, `fastBonus`, `fastMs` | 10, 3, 3 000 | Puntos del relámpago (13 si se responde en menos de 3 s). Sin uso en la web |
 | `legendaryDraw` | 50 | Puntos de cada uno desde los que un empate es legendario |

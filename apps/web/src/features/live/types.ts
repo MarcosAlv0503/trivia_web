@@ -1,4 +1,5 @@
 import type { Difficulty } from "@trivia/game-core";
+import type { AnswerMark } from "@/components/result-boxes";
 
 // Forma de lo que devuelven las RPC del duelo relámpago (los tipos generados solo dicen `Json`).
 // Los tiempos vienen en ms relativos al reloj del servidor.
@@ -11,6 +12,8 @@ export type LivePlayer = {
   score: number;
   answered: number;
   correct: number;
+  /** Sus últimas respuestas (LIVE.recentMarks), de la más antigua a la más reciente. */
+  recent: AnswerMark[];
 };
 
 export type LiveStatus = "pending" | "active" | "finished" | "declined" | "expired" | "cancelled";
