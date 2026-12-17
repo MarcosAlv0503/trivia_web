@@ -109,6 +109,12 @@ export function QuickGame({ matchId, daily = false }: { matchId: string; daily?:
 
   // Arranque o reanudación (p. ej. tras recargar): el servidor sabe por dónde va la partida.
   const start = useEffectEvent(async () => {
+    // El reto diario no se puede dejar a medias: si ya había empezado (recarga o vuelta), se cierra con lo que lleve.
+    if (daily) {
+      const { data: closed, error } = await supabase.rpc("close_started_daily");
+      if (error) return fail("generic");
+      if (closed) return setPhase("results");
+    }
     const loaded = await loadMatch();
     if (!loaded) return;
     if (loaded.nextPosition === null) setPhase("results");
@@ -274,15 +280,20 @@ function Centered({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Cabecera de la partida con el botón de salir (pide confirmación; la partida se puede continuar desde la portada). */
+/**
+ * Cabecera de la partida con el botón de salir (pide confirmación; la rápida se puede continuar desde la portada).
+ * El reto diario no tiene salida: no se puede dejar a medias.
+ */
 function GameHeader({ daily, children }: { daily: boolean; children: React.ReactNode }) {
   const t = useTranslations("Quick");
   const [confirming, setConfirming] = useState(false);
 
+  if (daily) return <div className="flex w-full items-center justify-end gap-4">{children}</div>;
+
   if (confirming) {
     return (
       <div className="flex w-full flex-col gap-3 rounded-card bg-surface p-4 sticker">
-        <p className="font-bold">{t(daily ? "exitConfirmDaily" : "exitConfirm")}</p>
+        <p className="font-bold">{t("exitConfirm")}</p>
         <div className="flex gap-3">
           <Link href="/" className={buttonClassName("danger")}>
             {t("exit")}

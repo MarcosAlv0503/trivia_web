@@ -43,6 +43,8 @@ export default async function HomePage({
   const profile = await getOwnProfile();
   if (!profile) redirect("/onboarding");
   const { supabase } = await getAuthContext();
+  // Quien está en la portada ha salido del reto diario: si lo había empezado, se cierra con lo que lleve.
+  await supabase.rpc("close_started_daily");
   const [
     t,
     tProgress,

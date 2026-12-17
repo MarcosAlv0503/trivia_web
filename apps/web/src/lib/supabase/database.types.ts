@@ -1010,6 +1010,7 @@ export type Database = {
         Args: { limited_action: string; max_hits: number; per: string };
         Returns: undefined;
       };
+      close_started_daily: { Args: Record<PropertyKey, never>; Returns: boolean };
       current_player_id: { Args: Record<PropertyKey, never>; Returns: string };
       daily_result: {
         Args: {

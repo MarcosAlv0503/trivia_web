@@ -49,7 +49,6 @@
     "summary": "7 questions, one from each category",
     "tagline": "The same for everyone. How many can you get today?",
     "play": "Play",
-    "continue": "Continue",
     "seeResult": "See result",
     "result": "{correct}/{total} · {points} points",
     "betterThan": "Better than {percent}% of players today",
@@ -152,7 +151,6 @@
     "home": "Home",
     "exit": "Exit",
     "exitConfirm": "Leave the game? You can continue it from the home screen for 24 hours.",
-    "exitConfirmDaily": "Leave the challenge? You can continue it from the home screen today.",
     "keepPlaying": "Keep playing",
     "next": "Next",
     "hitRate": "{rate}% of players get this right"

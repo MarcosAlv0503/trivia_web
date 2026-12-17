@@ -82,7 +82,10 @@ export function DuelGame({ duelId }: { duelId: string }) {
 
   async function serve() {
     const { data, error } = await supabase.rpc("serve_duel_question", { duel_id: duelId });
-    if (error || !data) return fail("generic");
+    if (error) return fail("generic");
+    // Al volver tras salir, la pregunta que tenía en pantalla cuenta como fallada; si era la última del turno, no
+    // hay más que servir.
+    if (!data) return showOverview();
     answering.current = false;
     setQuestion(data as unknown as DuelQuestion);
     setChosen(undefined);
@@ -185,7 +188,8 @@ export function DuelGame({ duelId }: { duelId: string }) {
     () => void answer(null),
   );
 
-  // Tras ver la correcta, el jugador avanza cuando quiere ("Siguiente"); servir es idempotente.
+  // Tras ver la correcta, el jugador avanza cuando quiere ("Siguiente"). Servir dos veces la misma pregunta solo es
+  // inocuo en los 2 s siguientes: después, el servidor la da por fallada (ha salido y ha vuelto).
   async function next() {
     const loaded = await loadDuel();
     if (!loaded) return;

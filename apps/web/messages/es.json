@@ -49,7 +49,6 @@
     "summary": "7 preguntas, una de cada categoría",
     "tagline": "Las mismas para todos. ¿Cuántas aciertas hoy?",
     "play": "Jugar",
-    "continue": "Continuar",
     "seeResult": "Ver resultado",
     "result": "{correct}/{total} · {points} puntos",
     "betterThan": "Mejor que el {percent} % de hoy",
@@ -152,7 +151,6 @@
     "home": "Inicio",
     "exit": "Salir",
     "exitConfirm": "¿Salir de la partida? Podrás continuarla desde la portada durante 24 h.",
-    "exitConfirmDaily": "¿Salir del reto? Podrás continuarlo hoy desde la portada.",
     "keepPlaying": "Seguir jugando",
     "next": "Siguiente",
     "hitRate": "Acierta el {rate} % de los jugadores"

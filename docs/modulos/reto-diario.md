@@ -14,7 +14,7 @@ Las reglas aprobadas están en [CLAUDE.md](../../CLAUDE.md) ("Reto diario aproba
 | Dificultad por posición | `easy`, `easy`, `medium`, `medium`, `medium`, `hard`, `hard` (2 + 3 + 2, de menos a más) |
 | Qué preguntas entran | Jugables (`is_playable`) y con traducción a todos los idiomas de la app (hoy `es` y `en`). Dentro de cada categoría: primero la de la dificultad que toca; entre esas, la que nunca salió en un reto o hace más tiempo que no sale; desempate al azar |
 | Tiempo y puntos | Como la rápida: 15 s por pregunta; acierto 10, +5 en menos de 3 s o +2 en menos de la mitad del tiempo; el % de jugadores que aciertan, igual |
-| Intento | Uno por jugador y día. Se puede seguir el mismo día (portada: "Continuar") |
+| Intento | Uno por jugador y día, de una vez: no hay botón de salir. Si se deja a medias (cerrar, recargar, volver a la portada), al volver se cierra con lo que lleve: la pregunta que estaba en pantalla cuenta como fallada y las que no vio quedan sin responder (fallo en los cuadritos y 0 puntos, pero fuera de las estadísticas y del % de acierto). Da la XP de lo conseguido |
 | Día nuevo sin terminar | Queda incompleto: no se puede seguir, no da XP y no aparece |
 | XP | Como una rápida en solitario: 10 + la mitad de los puntos |
 | Estadísticas | Cuenta en las estadísticas por categoría y en el % de acierto de cada pregunta |
@@ -30,6 +30,7 @@ stateDiagram-v2
   [*] --> SinEmpezar
   SinEmpezar --> EnCurso: start_daily_match
   EnCurso --> Terminado: se responde la séptima
+  EnCurso --> Terminado: sale y vuelve (close_started_daily)
   EnCurso --> Incompleto: cambia el día sin terminar
   Terminado --> [*]
   Incompleto --> [*]
@@ -38,16 +39,16 @@ stateDiagram-v2
 | Estado | Cómo se sabe | Portada | `/daily` |
 | --- | --- | --- | --- |
 | Sin empezar | `get_daily().match` es `null` | Resumen y "Jugar" | Redirige a `/` |
-| En curso | `match.finished` es `false` | "Continuar" | Se juega con `QuickGame` |
+| En curso | `match.finished` es `false` | Solo si no se ha servido ninguna pregunta (si no, la portada lo cierra antes): "Jugar" | Se juega con `QuickGame`; al cargar, si ya había empezado, se cierra |
 | Terminado | `match.finished` es `true` | Cuadritos, resultado y "Ver resultado" | `DailyResults` |
 | Incompleto | Partida con `daily_day` pasado y `finished_at` nulo | No aparece: `get_daily` solo mira el reto de hoy | Sin acceso; `serve_quick_question` da `daily_expired` |
 
 ## Cómo funciona
 
-1. **Portada** ([app/page.tsx](../../apps/web/src/app/page.tsx)): llama a `get_daily()` junto con `list_duels` y `list_friends`. Si responde, la primera tarjeta es [DailyCard](../../apps/web/src/features/daily/daily-card.tsx#L10); si falla (por ejemplo, sin preguntas suficientes) no hay tarjeta. Sin partida enseña el resumen y "Jugar"; con la partida sin terminar, "Continuar"; terminada, los cuadritos, "X/7 · P puntos" y "Ver resultado".
-2. **"Jugar" o "Continuar"** envía el formulario a la server action [startDaily](../../apps/web/src/features/daily/actions.ts#L7), que llama a `start_daily_match` y hace `redirect('/daily')`. Si la RPC falla lanza un `Error`: sale la página de error global de Next ([global-error.tsx](../../apps/web/src/app/global-error.tsx), que también avisa a Sentry).
+1. **Portada** ([app/page.tsx](../../apps/web/src/app/page.tsx)): llama a `get_daily()` junto con `list_duels` y `list_friends`. Si responde, la primera tarjeta es [DailyCard](../../apps/web/src/features/daily/daily-card.tsx#L10); si falla (por ejemplo, sin preguntas suficientes) no hay tarjeta. Antes llama a `close_started_daily` (quien está en la portada ha salido del reto). Sin partida, o con una sin ninguna pregunta vista, enseña el resumen y "Jugar"; terminada, los cuadritos, "X/7 · P puntos" y "Ver resultado".
+2. **"Jugar"** envía el formulario a la server action [startDaily](../../apps/web/src/features/daily/actions.ts#L7), que llama a `start_daily_match` y hace `redirect('/daily')`. Si la RPC falla lanza un `Error`: sale la página de error global de Next ([global-error.tsx](../../apps/web/src/app/global-error.tsx), que también avisa a Sentry).
 3. **`/daily`** ([page.tsx](../../apps/web/src/app/daily/page.tsx#L8), servidor): `requireProfile()` y `get_daily`. Sin partida, redirige a `/`; sin terminar, monta [QuickGame](../../apps/web/src/features/game/quick/quick-game.tsx#L27) con `daily`; terminada, pinta [DailyResults](../../apps/web/src/features/daily/daily-results.tsx#L18).
-4. **Jugar**: es el [modo rápido](modo-rapido.md) con 1 jugador (sin pantalla de pase): `get_quick_match`, `serve_quick_question` y `answer_quick_question` sobre la partida del reto. `QuickGame` recibe `daily` y cambia el final: al llegar a `results` no pinta `QuickResults`, sino que hace `router.refresh()` y enseña la mascota botando hasta que la página vuelve a pedirse al servidor y muestra `DailyResults`.
+4. **Jugar**: es el [modo rápido](modo-rapido.md) con 1 jugador (sin pantalla de pase ni botón de salir). Al montarse, `QuickGame` llama a `close_started_daily`: si el reto ya había empezado (recarga o vuelta), lo cierra y pasa directamente al resultado. Si no, `get_quick_match`, `serve_quick_question` y `answer_quick_question` sobre la partida del reto. `QuickGame` recibe `daily` y cambia el final: al llegar a `results` no pinta `QuickResults`, sino que hace `router.refresh()` y enseña la mascota botando hasta que la página vuelve a pedirse al servidor y muestra `DailyResults`.
 5. **Resultados** (`DailyResults`): mascota, cuadritos grandes, "X/7 · P puntos", "Mejor que el X % de hoy" (si `betterThan` no es nulo), `XpGain` con la XP ganada, "Tus amigos hoy" (avatar, nombre con su nivel, cuadritos pequeños y puntos; o "Ninguno de tus amigos lo ha jugado todavía") y el botón de compartir. El sonido `win` suena solo la primera vez que se ve (`useOutcomeOnce("daily:<id>")`); no hay animación de pantalla completa.
 6. **Compartir** ([ShareButton](../../apps/web/src/features/daily/share-button.tsx#L13)):
    - Al montarse pide `GET /daily/image` y guarda el PNG como `reto-<número>.png`. Se pide de antemano porque Safari solo deja abrir el menú de compartir justo al tocar, sin esperas entre medias.
@@ -97,7 +98,8 @@ Todas con `search_path = ''`. Definidas en [daily_challenge](../../supabase/migr
 | `start_daily_match()` ([L104](../../supabase/migrations/20261021155309_daily_challenge.sql#L104)) | ninguno | `uuid` (id de la partida) | Server action `startDaily` | Empieza o retoma el reto de hoy del jugador. `security definer` |
 | `daily_result(m, viewer_locale)` ([L148](../../supabase/migrations/20261021155309_daily_challenge.sql#L148)) | `m quick_matches`, `viewer_locale text` | `jsonb` | `get_daily` | Resultado de una partida del reto. `stable`. Sin `execute` para el cliente |
 | `get_daily()` ([vigente](../../supabase/migrations/20261217161014_daily_better_than.sql)) | ninguno | `jsonb` | Portada, `/daily` y `/daily/image` | Número del reto, partida del jugador (con `betterThan` si la ha terminado) y amigos que ya lo terminaron. `security definer`; `execute` para `authenticated`. Primera versión en [daily_challenge L172](../../supabase/migrations/20261021155309_daily_challenge.sql#L172) |
-| `serve_quick_question(match_id)` ([L216](../../supabase/migrations/20261021155309_daily_challenge.sql#L216)) | `match_id uuid` | `jsonb` | `QuickGame` | Redefinida: ahora rechaza un reto de un día pasado con `daily_expired`. El resto, igual que en el [modo rápido](modo-rapido.md) |
+| `serve_quick_question(match_id)` ([vigente](../../supabase/migrations/20261217171821_leaving_counts_as_failed.sql)) | `match_id uuid` | `jsonb` | `QuickGame` | Rechaza un reto de un día pasado (`daily_expired`) y una partida terminada aunque le queden rondas, como un reto cerrado (`match_finished`). El resto, igual que en el [modo rápido](modo-rapido.md) |
+| `close_started_daily()` ([definición](../../supabase/migrations/20261217171821_leaving_counts_as_failed.sql)) | ninguno | `boolean` (si lo ha cerrado) | Portada y `QuickGame` con `daily` | Si el reto de hoy del jugador está sin terminar y tiene alguna pregunta servida: la servida sin responder cuenta como fallada (0 puntos), las no servidas se quedan sin responder y fija `finished_at` (XP). `security definer`; `execute` para `authenticated` |
 
 `start_daily_match` y `get_daily` tienen `execute` solo para `authenticated`.
 
@@ -173,6 +175,7 @@ No hay Realtime ni `pg_cron`: el reto se crea cuando alguien lo pide.
 - **Mismas preguntas y orden, distinto orden de respuestas.** El `answer_order` se baraja por jugador al crear su partida.
 - **Una pregunta rechazada después sigue en el reto de hoy.** `start_daily_match` copia `question_ids` sin volver a comprobar `is_playable`.
 - **Medianoche en mitad de la partida.** `serve_quick_question` ya no sirve la siguiente (`daily_expired`; en la web sale el error genérico, y al recargar `/daily` redirige a `/` porque hoy no hay partida). `answer_quick_question` no comprueba el día: una pregunta servida antes de las 00:00 aún se puede responder después, y si era la séptima la partida termina y da XP aunque ya sea otro día (no sale en "Tus amigos hoy", que solo mira el reto de hoy).
+- **Reto cerrado al salir.** Lo prueba [leaving.test.sql](../../supabase/tests/leaving.test.sql): sin ninguna pregunta servida no se cierra; a mitad se cierra con la servida como fallada y las demás sin responder; da la XP; ya no sirve más preguntas. Si el mismo jugador tiene el reto abierto en otra pestaña o dispositivo y abre la portada, también se cierra. `get_quick_match.nextPosition` de un reto cerrado no es nulo (le quedan rondas), pero nadie lo usa: `/daily` muestra el resultado.
 - **Partidas incompletas.** Nunca se limpian. Sus respuestas ya dadas cuentan en las estadísticas y en la retención.
 - **Límite de peticiones compartido.** El alta de la partida del reto cuenta para el límite de 60 partidas por hora de la rápida (trigger de `quick_matches`); en la práctica es 1 al día.
 - **Privacidad de los amigos.** Solo ven tu resultado quienes son tus amigos y lo han terminado; tú ves el suyo (aciertos por pregunta incluidos) solo tras terminar el tuyo. La imagen de compartir es siempre la del propio jugador.

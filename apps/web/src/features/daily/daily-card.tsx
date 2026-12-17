@@ -6,7 +6,10 @@ import { startDaily } from "./actions";
 import { DailySquares } from "./daily-squares";
 import type { Daily } from "./types";
 
-/** Tarjeta del reto de hoy en la portada: jugar / continuar, o tus cuadritos si ya lo has terminado. */
+/**
+ * Tarjeta del reto de hoy en la portada: jugar, o tus cuadritos si ya lo has terminado. No hay "continuar": la portada
+ * cierra antes el reto empezado (close_started_daily); sin terminar solo puede quedar uno sin ninguna pregunta vista.
+ */
 export function DailyCard({ daily }: { daily: Daily }) {
   const t = useTranslations("Daily");
   const { match } = daily;
@@ -39,7 +42,7 @@ export function DailyCard({ daily }: { daily: Daily }) {
           </p>
           <form action={startDaily} className="self-end">
             <button type="submit" className={buttonClassName("play")}>
-              {match ? t("continue") : t("play")}
+              {t("play")}
             </button>
           </form>
         </>
