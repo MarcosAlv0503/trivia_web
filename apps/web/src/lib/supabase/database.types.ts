@@ -840,6 +840,7 @@ export type Database = {
           locale: string;
           owner_id: string;
           player_count: number;
+          time_limit_ms: number;
         };
         ComputedFields: never;
         Insert: {
@@ -851,6 +852,7 @@ export type Database = {
           locale: string;
           owner_id: string;
           player_count: number;
+          time_limit_ms?: number;
         };
         Update: {
           created_at?: string;
@@ -861,6 +863,7 @@ export type Database = {
           locale?: string;
           owner_id?: string;
           player_count?: number;
+          time_limit_ms?: number;
         };
         Relationships: [
           {
@@ -1227,7 +1230,7 @@ export type Database = {
         Returns: string;
       };
       start_quick_match: {
-        Args: { guest_ids?: string[]; match_difficulty: string };
+        Args: { extended_time?: boolean; guest_ids?: string[]; match_difficulty: string };
         Returns: string;
       };
       surrender_duel: { Args: { duel_id: string }; Returns: undefined };

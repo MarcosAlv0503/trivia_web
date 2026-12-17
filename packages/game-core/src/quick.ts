@@ -6,7 +6,14 @@ export const QUICK = {
   maxPlayers: 6,
   questionsPerPlayer: 7,
   secondsPerQuestion: 15,
+  /** Tiempo ampliado (accesibilidad), solo en la rápida: `quick_matches.time_limit_ms` admite 15000 o 30000. */
+  extendedSecondsPerQuestion: 30,
 } as const;
+
+/** Si una partida, por el tiempo por pregunta que devuelve el servidor, es de tiempo ampliado (la revancha lo conserva). */
+export function usesExtendedTime(timeLimitMs: number) {
+  return timeLimitMs > QUICK.secondsPerQuestion * 1000;
+}
 
 /** Espejo de la función SQL `answer_points` (compartida por el modo rápido y el duelo). */
 export const SCORING = {

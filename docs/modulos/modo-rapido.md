@@ -10,12 +10,13 @@ Las reglas aprobadas están en [CLAUDE.md](../../CLAUDE.md) ("Reglas del modo r�
 | --- | --- | --- |
 | Jugadores | De 1 a 6: el anfitrión (asiento 0) y hasta 5 invitados | `QUICK.maxPlayers`; checks de `quick_matches` y `quick_match_players`; `start_quick_match` |
 | Preguntas | 7 por jugador (7 x jugadores en total) | `start_quick_match`, `get_quick_match` |
-| Tiempo | 15 s por pregunta | `serve_quick_question`, `answer_quick_question` |
+| Tiempo | 15 s por pregunta, o 30 s con "tiempo ampliado" (accesibilidad; preferencia del dispositivo, solo en la rápida en solitario y local). Cada partida guarda el suyo en `quick_matches.time_limit_ms`; el reto siempre 15 s | `start_quick_match`, `serve_quick_question`, `answer_quick_question` |
 | Dificultad | `easy`, `medium` o `hard`, la misma en toda la partida. La UI ofrece Fácil, Normal y Difícil, con Normal marcada por defecto | `setup-form.tsx`; check de `quick_matches.difficulty` |
 | Categorías | Mezcladas al azar. No se equilibran: una partida puede repetir categoría | `start_quick_match` |
 | Idioma | El del perfil del anfitrión al empezar. Solo salen preguntas jugables (`is_playable`), traducidas a ese idioma y de categorías activas con traducción | `start_quick_match` |
-| Puntos | Fallo o tiempo agotado: 0. Acierto: 10; 15 si se responde en menos de 3 s; si no, 12 en menos de la mitad del tiempo (7,5 s) | `answer_points` |
-| Margen de latencia | Una respuesta correcta que llega hasta 2 s después de los 15 s aún acierta (10 puntos, sin bonus) | `answer_quick_question` |
+| Puntos | Fallo o tiempo agotado: 0. Acierto: 10; 15 si se responde en menos de 3 s; si no, 12 en menos de 7,5 s. Los umbrales son fijos: con 30 s siguen siendo 3 s y 7,5 s | `answer_points` (con 15000 de referencia) |
+| Margen de latencia | Una respuesta correcta que llega hasta 2 s después del tiempo (15 o 30 s) aún acierta (10 puntos, sin bonus) | `answer_quick_question` |
+| XP con tiempo ampliado | La normal. No contará para los récords (Fase 5, tarea 8): por eso la partida guarda su tiempo | trigger `quick_matches_grant_xp` |
 | Gracia de cliente | 0,5 s invisibles tras llegar a 0 antes de dar el tiempo por agotado, para un toque justo al final | `use-question-timer.ts` |
 | Turnos | La posición global `p` la juega el asiento `p % jugadores`; ronda = `p / jugadores + 1` (división entera) | `seatOf`, `roundOf` y SQL |
 | Pase de dispositivo | Con 2 o más jugadores, antes de cada turno sale "Pasa el dispositivo a..." con el marcador | `phaseAfterReveal`, `QuickGame` |
@@ -32,11 +33,11 @@ Las reglas aprobadas están en [CLAUDE.md](../../CLAUDE.md) ("Reglas del modo r�
 
 1. **Portada** ([app/page.tsx](../../apps/web/src/app/page.tsx)): tarjeta "Preguntas rápidas" (el texto usa `QUICK.questionsPerPlayer` y `QUICK.secondsPerQuestion`) con enlace a `/play/quick`. Si `open_quick_match` devuelve una partida a medias, la tarjeta muestra en su lugar la dificultad, "Pregunta N de T" (posición global: `nextPosition + 1` de `total`), los jugadores (avatar y nombre), el botón "Continuar" (`/play/quick/<id>`) y el enlace "Nueva partida" (`/play/quick`).
 2. **`/play/quick`** ([page.tsx](../../apps/web/src/app/play/quick/page.tsx), servidor): `requireProfile()`, avatares activos y los invitados recientes, leídos directamente de `guests` (ordenados por `last_used_at desc`; la tabla permite `select` con RLS). Pinta `SetupForm`.
-3. **[SetupForm](../../apps/web/src/features/game/quick/setup-form.tsx)**: elegir dificultad ([DifficultyPicker](../../apps/web/src/features/game/difficulty-picker.tsx)), añadir invitados (nombre de hasta 20 caracteres y avatar, o uno de los recientes) y quitarlos. El orden de la lista es el orden de turno. No admite dos invitados con el mismo nombre (sin distinguir mayúsculas) ni más de `QUICK.maxPlayers - 1`.
+3. **[SetupForm](../../apps/web/src/features/game/quick/setup-form.tsx)**: elegir dificultad ([DifficultyPicker](../../apps/web/src/features/game/difficulty-picker.tsx)), añadir invitados (nombre de hasta 20 caracteres y avatar, o uno de los recientes) y quitarlos. El orden de la lista es el orden de turno. No admite dos invitados con el mismo nombre (sin distinguir mayúsculas) ni más de `QUICK.maxPlayers - 1`. Tras montar lee la preferencia `extendedTime` ([sistema-visual.md](sistema-visual.md)); si está activada, enseña bajo la dificultad la nota "Tienes 30 s por pregunta." y envía `extendedTime=on`.
 4. **[startQuickMatch](../../apps/web/src/features/game/quick/actions.ts#L17)** (server action con `useActionState`; también la usa la revancha):
    - Valida dificultad, número de invitados, nombres (1 a 20 caracteres) y avatar; si algo falla devuelve `generic`, o `nameTaken` si hay nombres repetidos.
    - Llama a `remember_guest` por cada invitado ([perfil.md](perfil.md)) y recoge su id.
-   - Llama a `start_quick_match(match_difficulty, guest_ids)`. Si falla con hint `not_enough_questions` devuelve `notEnoughQuestions`; cualquier otro error (incluido `rate_limited`) sale como `generic`.
+   - Llama a `start_quick_match(match_difficulty, guest_ids, extended_time)` (`extended_time` = el formulario trae `extendedTime=on`). Si falla con hint `not_enough_questions` devuelve `notEnoughQuestions`; cualquier otro error (incluido `rate_limited`) sale como `generic`.
    - Si va bien, `redirect('/play/quick/<id>')`.
 
 ### 2. Jugar
@@ -75,13 +76,13 @@ stateDiagram-v2
 - Ranking con `rankPlayers` (puesto solo con 2 o más jugadores), aciertos "X de 7" y puntos.
 - Final: en solitario suena `win`; con 2 o más, [MatchOutcome](../../apps/web/src/features/game/match-outcome.tsx#L35) con `localOutcome(jugadores, legendaryThreshold(7))`, una vez por partida y dispositivo (`useOutcomeOnce("quick:<id>")`). Reglas en [game-core.md](game-core.md).
 - XP: `XpGain` ("+N XP", barra y subida de nivel) con el `xp` de `get_quick_match`, después de la animación si la hay. Ver [progresion-y-estadisticas.md](progresion-y-estadisticas.md).
-- "Revancha": un formulario con la misma dificultad y los mismos invitados en el mismo orden, que vuelve a llamar a `startQuickMatch` (y por tanto refresca `last_used_at` de los invitados).
+- "Revancha": un formulario con la misma dificultad, los mismos invitados en el mismo orden y el mismo tiempo por pregunta (`extendedTime=on` si `usesExtendedTime(timeLimitMs)`, aunque la preferencia del dispositivo haya cambiado), que vuelve a llamar a `startQuickMatch` (y por tanto refresca `last_used_at` de los invitados).
 
 ### 4. Reloj y puntuación autoritativos
 
 1. `serve_quick_question` busca la primera ronda sin responder. Si su `served_at` es `null`, lo fija con `clock_timestamp()`; si ya estaba, la devuelve igual con `elapsedMs` actualizado. No incluye la respuesta correcta.
 2. `answer_quick_question` calcula `elapsed_ms = ahora - served_at` y la posición de la correcta en pantalla (`array_position(answer_order, 1) - 1`).
-3. Es acierto si la elección coincide con la correcta **y** `elapsed_ms <= 15000 + 2000`. Los puntos salen de `answer_points(hit, elapsed_ms, 15000)`.
+3. Es acierto si la elección coincide con la correcta **y** `elapsed_ms <= time_limit_ms + 2000` (el de la partida). Los puntos salen de `answer_points(hit, elapsed_ms, 15000)`: la referencia fija de 15000 deja el umbral de +2 en 7,5 s también con 30 s.
 4. Guarda `answered_at`, `chosen`, `is_correct` y `points`. Si no quedan rondas sin responder, pone `quick_matches.finished_at`, lo que dispara el trigger de XP.
 5. Devuelve la correcta, si acertó, los puntos, si terminó y el `hitRate` de la pregunta.
 
@@ -123,8 +124,9 @@ Una fila por partida, rápida o de reto diario.
 | `created_at` | `timestamptz` | `now()` |
 | `finished_at` | `timestamptz` | `null` hasta responder la última pregunta |
 | `daily_day` | `date` | `null` en partidas normales; en el reto diario, su día (FK a `daily_challenges.day`). Añadida en [daily_challenge](../../supabase/migrations/20261021155309_daily_challenge.sql#L18) |
+| `time_limit_ms` | `integer` | Tiempo por pregunta: 15000 (por defecto; las partidas anteriores y los retos) o 30000 (tiempo ampliado). Añadida en [quick_extended_time](../../supabase/migrations/20261217161842_quick_extended_time.sql) |
 
-- **Restricciones**: `quick_matches_daily_check` (con `daily_day` nulo, `difficulty` es obligatoria; con `daily_day`, `difficulty` es nula y `player_count = 1`).
+- **Restricciones**: `quick_matches_daily_check` (con `daily_day` nulo, `difficulty` es obligatoria; con `daily_day`, `difficulty` es nula y `player_count = 1`) y `quick_matches_time_limit_check` (`time_limit_ms` 15000 o 30000; en el reto, 15000).
 - **Índices**: `quick_matches_owner_idx (owner_id, created_at desc)` y el único parcial `quick_matches_daily_idx (daily_day, owner_id) where daily_day is not null` (un reto por jugador y día).
 - **Escriben**: `start_quick_match` y `start_daily_match` (alta) y `answer_quick_question` (`finished_at`).
 - **Triggers**:
@@ -166,18 +168,18 @@ Todas con `search_path = ''`. Las que llama el cliente tienen `execute` solo par
 
 | Función | Argumentos | Devuelve | Quién la llama | Qué hace |
 | --- | --- | --- | --- | --- |
-| `start_quick_match` ([vigente](../../supabase/migrations/20261217161450_served_questions.sql)) | `match_difficulty text`, `guest_ids uuid[] default '{}'` | `uuid` (id de la partida) | Server action `startQuickMatch` | Valida sesión, perfil e invitados; crea la partida, los jugadores (anfitrión en el asiento 0, invitados desde el 1 en el orden recibido) y las `7 x jugadores` rondas |
-| `get_quick_match` ([vigente](../../supabase/migrations/20261020233725_xp_and_levels.sql#L132)) | `match_id uuid` | `jsonb`, o `null` si no existe o no es suya | `QuickGame` (al empezar y al terminar) | Estado de la partida: jugadores con puntos y aciertos, siguiente posición por jugar y XP. `stable` |
-| `serve_quick_question` ([vigente](../../supabase/migrations/20261021155309_daily_challenge.sql#L216)) | `match_id uuid` | `jsonb` | `QuickGame` | Sirve la primera pregunta sin responder y arranca su reloj (una sola vez) |
-| `answer_quick_question` ([vigente](../../supabase/migrations/20261021152204_question_stats.sql#L75)) | `match_id uuid`, `question_position integer`, `choice integer` (nulo = tiempo agotado) | `jsonb` | `QuickGame` | Registra y puntúa la respuesta, revela la correcta y cierra la partida si era la última |
+| `start_quick_match` ([vigente](../../supabase/migrations/20261217161842_quick_extended_time.sql)) | `match_difficulty text`, `guest_ids uuid[] default '{}'`, `extended_time boolean default false` | `uuid` (id de la partida) | Server action `startQuickMatch` | Valida sesión, perfil e invitados; crea la partida (con `time_limit_ms` 30000 si `extended_time`), los jugadores (anfitrión en el asiento 0, invitados desde el 1 en el orden recibido) y las `7 x jugadores` rondas |
+| `get_quick_match` ([vigente](../../supabase/migrations/20261217161842_quick_extended_time.sql)) | `match_id uuid` | `jsonb`, o `null` si no existe o no es suya | `QuickGame` (al empezar y al terminar) | Estado de la partida: jugadores con puntos y aciertos, siguiente posición por jugar y XP. `stable` |
+| `serve_quick_question` ([vigente](../../supabase/migrations/20261217161842_quick_extended_time.sql)) | `match_id uuid` | `jsonb` | `QuickGame` | Sirve la primera pregunta sin responder y arranca su reloj (una sola vez) |
+| `answer_quick_question` ([vigente](../../supabase/migrations/20261217161842_quick_extended_time.sql)) | `match_id uuid`, `question_position integer`, `choice integer` (nulo = tiempo agotado) | `jsonb` | `QuickGame` | Registra y puntúa la respuesta, revela la correcta y cierra la partida si era la última |
 | `open_quick_match` ([definición](../../supabase/migrations/20261217155847_open_quick_match.sql)) | ninguno | `jsonb` (lo mismo que `get_quick_match`) o `null` | Portada | La rápida más reciente de la cuenta (`daily_day is null`, por `created_at`), solo si `finished_at` es nulo y empezó hace menos de 24 h. Usa el índice `quick_matches_owner_idx`. `stable` |
 | `report_quick_question` ([definición](../../supabase/migrations/20261018173937_question_reports_and_admin.sql#L43)) | `match_id uuid`, `question_position integer`, `reason text` | `void` | `QuickGame` | Solo preguntas **ya respondidas** de una partida propia (así no se reporta para ver la correcta). Delega en `file_question_report` (un reporte por jugador y pregunta, 30 al día): ver [contenido-y-admin.md](contenido-y-admin.md) |
-| `answer_points` ([definición](../../supabase/migrations/20261016192719_scoring_10_points.sql#L5)) | `hit boolean`, `elapsed_ms integer`, `time_limit_ms integer` | `integer` | `answer_quick_question` y `answer_duel_question` | 0 si falla; 15 si `elapsed_ms < 3000`; 12 si `elapsed_ms < time_limit_ms / 2`; 10 si no. `immutable`, `execute` revocado a todos los roles de cliente |
+| `answer_points` ([definición](../../supabase/migrations/20261016192719_scoring_10_points.sql#L5)) | `hit boolean`, `elapsed_ms integer`, `time_limit_ms integer` | `integer` | `answer_quick_question` y `answer_duel_question` | 0 si falla; 15 si `elapsed_ms < 3000`; 12 si `elapsed_ms < time_limit_ms / 2`; 10 si no. La rápida le pasa siempre 15000 (umbral de 7,5 s también con tiempo ampliado). `immutable`, `execute` revocado a todos los roles de cliente |
 
 Formas JSON (tipos de la web en [types.ts](../../apps/web/src/features/game/quick/types.ts); los tipos generados de Supabase dicen solo `Json`):
 
 ```text
-get_quick_match       { id, difficulty, total, nextPosition, players: [{ seat, name, avatarId, score, correct }], xp: { gained, total } o null }
+get_quick_match       { id, difficulty, timeLimitMs, total, nextPosition, players: [{ seat, name, avatarId, score, correct }], xp: { gained, total } o null }
 serve_quick_question  { position, seat, timeLimitMs, elapsedMs, category: { id, name, color }, topical, prompt, answers: [texto] }
 answer_quick_question { correctIndex, isCorrect, points, finished, hitRate }
 ```
@@ -224,14 +226,14 @@ Reglas de cliente: [quick.ts](../../packages/game-core/src/quick.ts) y [outcome.
 
 ## Tests
 
-- pgTAP [quick_matches.test.sql](../../supabase/tests/quick_matches.test.sql) (`pnpm db:test`, 40 comprobaciones): importación; tramos de `answer_points` (15, 12, 12, 10, 0); el cliente no lee `questions`, `question_translations` ni `quick_match_rounds`; partida en solitario (sin preguntas suficientes no empieza, 7 preguntas, la pregunta servida no incluye la correcta, volver a pedirla devuelve la misma, no se responde una no servida ni dos veces, índice fuera de rango, acierto en menos de 3 s = 15, tiempo agotado = 0, respuesta fuera de plazo no cuenta, la partida termina a las 7, la puntuación suma las rondas); solo salen preguntas aprobadas del idioma de la partida; se evitan las ya vistas; partida local con invitado (asientos y turnos alternos, invitado repetido, invitados ajenos); continuar desde la portada (se ofrece la más reciente a medias con su progreso; no si la más reciente está terminada ni pasadas 24 h); otro usuario no ve ni juega la partida; sin perfil no se puede jugar.
+- pgTAP [quick_matches.test.sql](../../supabase/tests/quick_matches.test.sql) (`pnpm db:test`, 43 comprobaciones): importación; tramos de `answer_points` (15, 12, 12, 10, 0); el cliente no lee `questions`, `question_translations` ni `quick_match_rounds`; partida en solitario (sin preguntas suficientes no empieza, 7 preguntas, la pregunta servida no incluye la correcta, volver a pedirla devuelve la misma, no se responde una no servida ni dos veces, índice fuera de rango, acierto en menos de 3 s = 15, tiempo agotado = 0, respuesta fuera de plazo no cuenta, la partida termina a las 7, la puntuación suma las rondas); solo salen preguntas aprobadas del idioma de la partida; se evitan las ya vistas; partida local con invitado (asientos y turnos alternos, invitado repetido, invitados ajenos); continuar desde la portada (se ofrece la más reciente a medias con su progreso; no si la más reciente está terminada ni pasadas 24 h); tiempo ampliado (la partida guarda 15 o 30 s; con 30 s, 15 / 12 / 10 / 10 / 10 / 0 a los 2,5 / 5 / 8 / 20 / 31,5 / 32,5 s; el reto no admite 30 s); otro usuario no ve ni juega la partida; sin perfil no se puede jugar.
 - pgTAP relacionados: [served_questions.test.sql](../../supabase/tests/served_questions.test.sql) (la rápida evita lo visto en un duelo; lo servido en el reto cuenta como visto), [xp.test.sql](../../supabase/tests/xp.test.sql) (XP de la rápida: la mitad de los puntos del anfitrión + 10, una sola vez), [question_stats.test.sql](../../supabase/tests/question_stats.test.sql) (`hitRate` en la respuesta), [question_reports_admin.test.sql](../../supabase/tests/question_reports_admin.test.sql) (`report_quick_question`) y [question_pipeline.test.sql](../../supabase/tests/question_pipeline.test.sql) (la pregunta servida incluye `topical`; solo se asignan jugables).
-- Vitest: [quick.test.ts](../../packages/game-core/src/quick.test.ts) y [outcome.test.ts](../../packages/game-core/src/outcome.test.ts).
+- Vitest: [quick.test.ts](../../packages/game-core/src/quick.test.ts) (también `usesExtendedTime`) y [outcome.test.ts](../../packages/game-core/src/outcome.test.ts).
 - Sin cubrir: el límite de 60 partidas por hora, y todo el cliente (`QuickGame`, formulario, temporizador).
 
 ## Detalles a tener en cuenta
 
-- **Las reglas están copiadas, no centralizadas.** El 7 y el 15000 aparecen en cuatro funciones (cada una en la migración que la redefinió por última vez). Para cambiarlos hay que redefinir todas en una migración nueva. [game-core.md](game-core.md) tiene la tabla de espejos. CLAUDE.md dice que viven en la migración `quick_matches`; hoy las versiones vigentes están en `question_pipeline`, `xp_and_levels`, `question_stats` y `daily_challenge`.
+- **Las reglas están copiadas, no centralizadas.** El 7 aparece en `start_quick_match` y `get_quick_match`; los tiempos (15000 y 30000) en `start_quick_match`, el valor por defecto y el check de `quick_matches.time_limit_ms` y la referencia 15000 de `answer_quick_question`. Para cambiarlos hay que redefinir las funciones en una migración nueva. [game-core.md](game-core.md) tiene la tabla de espejos. CLAUDE.md dice que viven en la migración `quick_matches`; hoy las versiones vigentes están en `quick_extended_time`.
 - **La correcta no viaja antes de contestar.** Las preguntas se sirven sin marca; `answer_order` solo lo ve el servidor (el cliente recibe las respuestas ya en el orden mostrado) y `correctIndex` llega con la respuesta.
 - **`served_at` solo lo fija `serve_quick_question`** y solo para la primera pregunta pendiente, así que solo esa puede estar servida y sin responder. `answer_quick_question` no comprueba que sea "la actual" porque no hace falta.
 - **No se vuelve a comprobar que la pregunta siga siendo jugable al servirla.** Una pregunta rechazada o caducada después de crear la partida se sigue sirviendo en ella (coherente con "una pregunta reportada se sigue jugando hasta su revisión").

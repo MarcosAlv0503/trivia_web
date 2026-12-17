@@ -122,6 +122,7 @@ Presentacionales: no deciden nada del juego, solo muestran lo que reciben.
 | Tamaño de texto (`normal`, `large`, `xlarge`) | Cookie `TEXT_SIZE` (1 año, `path=/`, `samesite=lax`) | El layout raíz la lee y pone `data-text-size` en `<html>`: el servidor ya pinta el tamaño elegido, sin parpadeo. `setTextSize` actualiza cookie y atributo al instante. |
 | Sonidos | `localStorage` `pref:sound` (`on`/`off`) | Activados salvo que se apaguen. |
 | Vibración | `localStorage` `pref:vibration` (`on`/`off`) | Activada por defecto; la casilla solo aparece si `"vibrate" in navigator`. |
+| Tiempo ampliado ("Más tiempo para responder (30 s en Preguntas rápidas)") | `localStorage` `pref:extendedTime` (`on`/`off`) | Desactivado por defecto. Lo lee la preparación de la rápida, que lo indica con una nota y crea la partida con 30 s por pregunta ([modo-rapido.md](modo-rapido.md)). No afecta al reto, al duelo ni al relámpago. |
 
 Los accesos a `localStorage` van en `try/catch` (puede fallar en modo privado) y se leen tras montar.
 

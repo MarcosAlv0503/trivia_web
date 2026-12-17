@@ -4,7 +4,7 @@ import { useActionState, useEffect } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
-import { legendaryThreshold, localOutcome, rankPlayers } from "@trivia/game-core";
+import { legendaryThreshold, localOutcome, rankPlayers, usesExtendedTime } from "@trivia/game-core";
 import { buttonClassName } from "@/components/button";
 import { Mascot } from "@/components/mascot";
 import { MatchOutcome, useOutcomeOnce } from "@/features/game/match-outcome";
@@ -98,9 +98,12 @@ export function QuickResults({ match }: { match: QuickMatch }) {
       )}
 
       <div className="flex w-full gap-3">
-        {/* Revancha: mismos jugadores (en el mismo orden) y misma dificultad. */}
+        {/* Revancha: mismos jugadores (en el mismo orden), misma dificultad y mismo tiempo por pregunta. */}
         <form action={formAction} className="flex-1">
           <input type="hidden" name="difficulty" value={match.difficulty ?? ""} />
+          {usesExtendedTime(match.timeLimitMs) && (
+            <input type="hidden" name="extendedTime" value="on" />
+          )}
           {match.players
             .filter((p) => p.seat > 0)
             .map((p) => (

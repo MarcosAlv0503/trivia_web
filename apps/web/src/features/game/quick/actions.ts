@@ -12,7 +12,7 @@ function isDifficulty(value: string): value is Difficulty {
 
 /**
  * Crea una partida (también la revancha). Los invitados llegan como pares guestName/guestAvatar en orden de turno;
- * se guardan con remember_guest y la BD vuelve a validarlo todo.
+ * se guardan con remember_guest y la BD vuelve a validarlo todo. `extendedTime=on`: 30 s por pregunta.
  */
 export async function startQuickMatch(_prev: StartState, formData: FormData): Promise<StartState> {
   const difficulty = String(formData.get("difficulty") ?? "");
@@ -48,6 +48,7 @@ export async function startQuickMatch(_prev: StartState, formData: FormData): Pr
   const { data: matchId, error } = await supabase.rpc("start_quick_match", {
     match_difficulty: difficulty,
     guest_ids: guestIds,
+    extended_time: formData.get("extendedTime") === "on",
   });
   if (error)
     return { error: error.hint === "not_enough_questions" ? "notEnoughQuestions" : "generic" };

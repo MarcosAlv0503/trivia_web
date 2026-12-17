@@ -115,6 +115,7 @@
       "medium": "Normal",
       "hard": "Difícil"
     },
+    "extendedNote": "Tienes {seconds} s por pregunta.",
     "players": "Jugadores ({count}/{max})",
     "you": "tú",
     "remove": "Quitar a {name}",
@@ -356,7 +357,8 @@
       "xlarge": "Muy grande"
     },
     "sound": "Sonidos",
-    "vibration": "Vibración"
+    "vibration": "Vibración",
+    "extendedTime": "Más tiempo para responder ({seconds} s en Preguntas rápidas)"
   },
   "Legal": {
     "back": "Volver",

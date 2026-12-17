@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { phaseAfterReveal, rankPlayers, roundOf, seatOf, speedTier } from "./quick";
+import {
+  phaseAfterReveal,
+  QUICK,
+  rankPlayers,
+  roundOf,
+  seatOf,
+  speedTier,
+  usesExtendedTime,
+} from "./quick";
 
 describe("turnos", () => {
   it("alterna asientos y avanza la ronda cuando han jugado todos", () => {
@@ -47,5 +55,12 @@ describe("rankPlayers", () => {
 describe("speedTier", () => {
   it("distingue acierto normal, rápido y muy rápido", () => {
     expect([15, 12, 10, 0].map(speedTier)).toEqual(["veryFast", "fast", "normal", null]);
+  });
+});
+
+describe("tiempo ampliado", () => {
+  it("distingue la partida de 30 s de la normal por su tiempo por pregunta", () => {
+    expect(usesExtendedTime(QUICK.secondsPerQuestion * 1000)).toBe(false);
+    expect(usesExtendedTime(QUICK.extendedSecondsPerQuestion * 1000)).toBe(true);
   });
 });

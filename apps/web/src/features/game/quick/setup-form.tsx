@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { QUICK, type Difficulty } from "@trivia/game-core";
 import { buttonClassName } from "@/components/button";
 import { DifficultyPicker } from "@/features/game/difficulty-picker";
 import { Avatar } from "@/features/profile/avatar";
+import { isEnabled } from "@/features/preferences/preferences";
 import { AvatarPicker } from "@/features/profile/avatar-picker";
 import { startQuickMatch, type StartState } from "./actions";
 import { CloseIcon } from "@/components/icons";
@@ -26,6 +27,12 @@ export function SetupForm({ host, recentGuests, avatarIds }: Props) {
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
   const [newAvatar, setNewAvatar] = useState(avatarIds[0] ?? "");
+  // Preferencia de este dispositivo (perfil > "En este dispositivo"): solo existe en el navegador.
+  const [extendedTime, setExtendedTime] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- valor que solo existe en el navegador
+    setExtendedTime(isEnabled("extendedTime"));
+  }, []);
 
   const isFull = guests.length >= QUICK.maxPlayers - 1;
   const taken = (name: string) =>
@@ -43,6 +50,12 @@ export function SetupForm({ host, recentGuests, avatarIds }: Props) {
         <legend className="mb-2 font-display text-lg font-bold">{t("difficulty")}</legend>
         <DifficultyPicker name="difficulty" value={difficulty} onChange={setDifficulty} />
       </fieldset>
+      {extendedTime && (
+        <p className="font-bold text-fg-muted">
+          <input type="hidden" name="extendedTime" value="on" />
+          {t("extendedNote", { seconds: QUICK.extendedSecondsPerQuestion })}
+        </p>
+      )}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 font-display text-lg font-bold">

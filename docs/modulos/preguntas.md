@@ -73,7 +73,7 @@ El idioma queda fijado al empezar: `quick_matches.locale`, `duel_plays.locale` (
 
   | RPC | Campos |
   | --- | --- |
-  | `serve_quick_question` | `position`, `seat`, `timeLimitMs` (15000), `elapsedMs`, `category` {`id`, `name`, `color`}, `topical`, `prompt`, `answers` |
+  | `serve_quick_question` | `position`, `seat`, `timeLimitMs` (15000, o 30000 con tiempo ampliado), `elapsedMs`, `category` {`id`, `name`, `color`}, `topical`, `prompt`, `answers` |
   | `serve_duel_question` | `round`, `slot`, `timeLimitMs` (15000), `elapsedMs`, `category`, `topical`, `prompt`, `answers` |
   | `serve_live_question` | `position`, `timeLimitMs` (6000), `elapsedMs`, `remainingMs`, `category`, `topical`, `prompt`, `answers` |
 
@@ -270,4 +270,4 @@ Tipos de lo que devuelven las RPC: [`features/game/quick/types.ts`](../../apps/w
 - **Añadir una categoría:** migración con `insert` en `categories` y `category_translations` (todos los idiomas), icono en `components/category-icon.tsx` (sin él sale el genérico) y sus ids en los skills. Los pasos están en [procesos-de-preguntas.md](../procesos-de-preguntas.md).
 - **Una categoría sin nombre en el idioma del juego** deja fuera sus preguntas en ese idioma (lo exigen `start_quick_match`, `invite_live_duel`, `ensure_daily_challenge` y `duel_candidates`).
 - **Rendimiento (`shortcut` conocido):** `start_quick_match` e `invite_live_duel` ordenan todas las candidatas de la dificultad y agrupan todo el historial servido de sus jugadores (`served_questions`); `export_questions` devuelve el banco entero en un solo JSON y cada comando de `scripts/questions.mts` lo descarga. Basta para decenas de miles; muestrear o paginar si crece.
-- **Cambiar las constantes** (15 s, margen de 2 s, reserva de 60) exige migración nueva con la función completa; `QUICK` y `SCORING` en `game-core` son espejos que hay que mantener a mano.
+- **Cambiar las constantes** (15 y 30 s, margen de 2 s, reserva de 60) exige migración nueva con la función completa; `QUICK` y `SCORING` en `game-core` son espejos que hay que mantener a mano.

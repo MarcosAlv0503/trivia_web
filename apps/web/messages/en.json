@@ -115,6 +115,7 @@
       "medium": "Normal",
       "hard": "Hard"
     },
+    "extendedNote": "You have {seconds} s per question.",
     "players": "Players ({count}/{max})",
     "you": "you",
     "remove": "Remove {name}",
@@ -356,7 +357,8 @@
       "xlarge": "Extra large"
     },
     "sound": "Sounds",
-    "vibration": "Vibration"
+    "vibration": "Vibration",
+    "extendedTime": "More time to answer ({seconds} s in Quick Questions)"
   },
   "Legal": {
     "back": "Back",

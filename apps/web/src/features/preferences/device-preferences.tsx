@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { QUICK } from "@trivia/game-core";
 import { SegmentedPicker } from "@/features/game/difficulty-picker";
 import {
   isEnabled,
@@ -12,12 +13,13 @@ import {
   type TextSize,
 } from "./preferences";
 
-/** Tamaño de texto, sonido y vibración de este dispositivo. */
+/** Tamaño de texto, sonido, vibración y tiempo ampliado de este dispositivo. */
 export function DevicePreferences() {
   const t = useTranslations("Preferences");
   const [size, setSize] = useState<TextSize>("normal");
   const [sound, setSound] = useState(true);
   const [vibration, setVibration] = useState<boolean | null>(null);
+  const [extendedTime, setExtendedTime] = useState(false);
 
   // Se leen tras montar: dependen del navegador (cookie, localStorage, soporte de vibración).
   useEffect(() => {
@@ -26,6 +28,7 @@ export function DevicePreferences() {
     if (isTextSize(current)) setSize(current);
     setSound(isEnabled("sound"));
     setVibration("vibrate" in navigator ? isEnabled("vibration") : null);
+    setExtendedTime(isEnabled("extendedTime"));
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
@@ -71,6 +74,18 @@ export function DevicePreferences() {
           {t("vibration")}
         </label>
       )}
+      <label className="flex items-center gap-3 font-bold">
+        <input
+          type="checkbox"
+          className="size-5 accent-accent"
+          checked={extendedTime}
+          onChange={(e) => {
+            setExtendedTime(e.target.checked);
+            setEnabled("extendedTime", e.target.checked);
+          }}
+        />
+        {t("extendedTime", { seconds: QUICK.extendedSecondsPerQuestion })}
+      </label>
     </section>
   );
 }

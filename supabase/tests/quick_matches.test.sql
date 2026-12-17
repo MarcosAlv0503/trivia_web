@@ -1,6 +1,6 @@
 -- Preguntas, importación y RPC del modo rápido. Se ejecuta con `pnpm db:test`; todo se deshace al final.
 begin;
-select plan(40);
+select plan(43);
 
 -- Fixtures (como postgres) -------------------------------------------------------------------------
 -- Las preguntas que ya hubiera (p. ej. el seed local) se retiran para que el test no dependa del contenido.
@@ -223,7 +223,7 @@ where owner_id = '00000000-0000-0000-0000-00000000000a';
 update public.quick_matches set created_at = now() - interval '10 minutes' where id = current_setting('test.duo')::uuid;
 set local role authenticated;
 select is(
-  public.open_quick_match() - 'players' - 'xp' - 'difficulty',
+  public.open_quick_match() - 'players' - 'xp' - 'difficulty' - 'timeLimitMs',
   jsonb_build_object('id', current_setting('test.duo'), 'total', 14, 'nextPosition', 1),
   'se ofrece la rápida a medias más reciente, con su progreso'
 );
@@ -238,6 +238,47 @@ update public.quick_matches set created_at = now() - interval '24 hours 1 minute
 where id = current_setting('test.duo')::uuid;
 set local role authenticated;
 select is(public.open_quick_match(), null, 'pasadas 24 h desde que empezó, no se ofrece');
+
+-- Tiempo ampliado: 30 s por pregunta, con los mismos umbrales de bonificación (3 s y 7,5 s) -------
+reset role;
+-- Responde bien la pregunta `pos` como si hubieran pasado `secs` segundos desde que se sirvió.
+create function pg_temp.answer_after(match uuid, pos integer, secs numeric) returns integer language plpgsql as $$
+begin
+  perform public.serve_quick_question(match);
+  update public.quick_match_rounds set served_at = clock_timestamp() - make_interval(secs => secs)
+  where match_id = match and position = pos;
+  return (public.answer_quick_question(match, pos, (
+    select array_position(answer_order, 1::smallint) - 1 from public.quick_match_rounds
+    where match_id = match and position = pos
+  )) ->> 'points')::integer;
+end;
+$$;
+select set_config('test.ext', public.start_quick_match('easy', '{}', true)::text, true);
+select is(
+  array[
+    public.get_quick_match(current_setting('test.solo')::uuid) ->> 'timeLimitMs',
+    public.get_quick_match(current_setting('test.ext')::uuid) ->> 'timeLimitMs',
+    public.serve_quick_question(current_setting('test.ext')::uuid) ->> 'timeLimitMs'
+  ],
+  array['15000', '30000', '30000'], 'la partida guarda su tiempo por pregunta: 15 s o 30 s con tiempo ampliado'
+);
+select is(
+  array[
+    pg_temp.answer_after(current_setting('test.ext')::uuid, 0, 2.5),
+    pg_temp.answer_after(current_setting('test.ext')::uuid, 1, 5),
+    pg_temp.answer_after(current_setting('test.ext')::uuid, 2, 8),
+    pg_temp.answer_after(current_setting('test.ext')::uuid, 3, 20),
+    pg_temp.answer_after(current_setting('test.ext')::uuid, 4, 31.5),
+    pg_temp.answer_after(current_setting('test.ext')::uuid, 5, 32.5)
+  ],
+  array[15, 12, 10, 10, 10, 0],
+  'con 30 s: +5 en menos de 3 s, +2 solo en menos de 7,5 s y acierto hasta 30 s más 2 de margen'
+);
+select throws_ok($$
+  insert into public.quick_matches (owner_id, locale, player_count, daily_day, time_limit_ms)
+  values ('00000000-0000-0000-0000-00000000000a', 'es', 1, current_date, 30000)
+$$, '23514', null, 'el reto no admite tiempo ampliado');
+set local role authenticated;
 
 -- Otros usuarios -------------------------------------------------------------------------------------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);

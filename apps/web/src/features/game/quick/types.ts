@@ -15,6 +15,8 @@ export type QuickMatch = {
   id: string;
   /** null en el reto diario (dificultades mezcladas). */
   difficulty: Difficulty | null;
+  /** Tiempo por pregunta: 15000, o 30000 con tiempo ampliado. */
+  timeLimitMs: number;
   total: number;
   /** Siguiente posición por jugar; `null` si la partida ha terminado. */
   nextPosition: number | null;

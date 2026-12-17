@@ -12,7 +12,7 @@ El perfil es lo que las demás personas ven de una cuenta (nombre de usuario, av
 | Avatar | Uno de los 12 del catálogo activo (`avatars`). En el onboarding viene marcado el primero. |
 | Idioma | `es` o `en`; por defecto el de la interfaz en ese momento. Decide el idioma de las preguntas, de los avisos push y de los nombres de categoría de las estadísticas. |
 | "Mostrar cuando estoy en línea" | `show_online`, activado por defecto. Su efecto está en [amigos-y-duelo.md](amigos-y-duelo.md). |
-| Preferencias del dispositivo | Tamaño de texto, sonido y vibración: no son del perfil, viven en el navegador ([sistema-visual.md](sistema-visual.md)). |
+| Preferencias del dispositivo | Tamaño de texto, sonido, vibración y tiempo ampliado (30 s en la rápida): no son del perfil, viven en el navegador ([sistema-visual.md](sistema-visual.md)). |
 | Invitados | Nombre de 1 a 20 caracteres (admite tildes y ñ), único por anfitrión sin distinguir mayúsculas; avatar del catálogo. Hasta 5 por partida; se recuerdan los 10 usados más recientemente. |
 | Borrado de cuenta | Inmediato e irreversible, tras una confirmación. Borra en cascada todo lo de la cuenta (inventario en [legal-y-privacidad.md](legal-y-privacidad.md)). |
 
@@ -71,7 +71,7 @@ Cómo se usan en la partida: [modo-rapido.md](modo-rapido.md).
 | `LevelCard` | Nivel, título y barra de XP (`profiles.xp`) | [progresion-y-estadisticas.md](progresion-y-estadisticas.md) |
 | `CategoryStats` | Respondidas y % por categoría (RPC `category_stats`) | [progresion-y-estadisticas.md](progresion-y-estadisticas.md) |
 | `ProfileForm` (edición) | Nombre, avatar e idioma | Este |
-| `DevicePreferences` | Tamaño de texto, sonido y vibración de este dispositivo | [sistema-visual.md](sistema-visual.md) |
+| `DevicePreferences` | Tamaño de texto, sonido, vibración y tiempo ampliado de este dispositivo | [sistema-visual.md](sistema-visual.md) |
 | `PushToggle` | Avisos push de este dispositivo | [avisos-pwa-y-push.md](avisos-pwa-y-push.md) |
 | `OnlineToggle` | Interruptor `show_online` (actualiza `profiles` desde el navegador) | [amigos-y-duelo.md](amigos-y-duelo.md) |
 | `DeleteAccount` | Borrado de cuenta | Este |

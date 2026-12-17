@@ -1,6 +1,6 @@
 # Base de datos
 
-Postgres 17 de Supabase. Todo el esquema sale de las 25 migraciones de [`supabase/migrations`](../../supabase/migrations). En producción las aplica el CI (ver [infraestructura-y-ci.md](infraestructura-y-ci.md)). Este documento recoge lo transversal: cómo está montada la seguridad, los límites de peticiones, los códigos de error y el mapa de tablas y funciones. El detalle de cada tabla y de cada RPC está en el documento de su módulo.
+Postgres 17 de Supabase. Todo el esquema sale de las 26 migraciones de [`supabase/migrations`](../../supabase/migrations). En producción las aplica el CI (ver [infraestructura-y-ci.md](infraestructura-y-ci.md)). Este documento recoge lo transversal: cómo está montada la seguridad, los límites de peticiones, los códigos de error y el mapa de tablas y funciones. El detalle de cada tabla y de cada RPC está en el documento de su módulo.
 
 ## Visión general
 
@@ -229,13 +229,13 @@ grep -l "function public.answer_quick_question" supabase/migrations/*.sql | tail
 | Función                                                                                          | Definida en                    | Versión vigente en                  |
 | ------------------------------------------------------------------------------------------------ | ------------------------------ | ----------------------------------- |
 | `answer_duel_question` (4 versiones)                                                             | `friends_and_duels`            | `question_stats`                    |
-| `answer_quick_question` (3)                                                                      | `quick_matches`                | `question_stats`                    |
+| `answer_quick_question` (4)                                                                      | `quick_matches`                | `quick_extended_time`               |
 | `export_questions` (4)                                                                           | `question_pipeline`            | `question_stats`                    |
 | `get_duel` (3), `list_duels` (3), `search_players` (3)                                           | `friends_and_duels`            | `xp_and_levels`                     |
-| `get_quick_match`                                                                                | `quick_matches`                | `xp_and_levels`                     |
+| `get_quick_match` (3)                                                                            | `quick_matches`                | `quick_extended_time`               |
 | `list_friends` (3)                                                                               | `friends_and_duels`            | `live_duels`                        |
-| `serve_quick_question` (3)                                                                       | `quick_matches`                | `daily_challenge`                   |
-| `start_quick_match` (4)                                                                          | `quick_matches`                | `served_questions`                  |
+| `serve_quick_question` (4)                                                                       | `quick_matches`                | `quick_extended_time`               |
+| `start_quick_match` (5; desde la 5, con `extended_time`)                                         | `quick_matches`                | `quick_extended_time`               |
 | `spin_duel_round`                                                                                | `friends_and_duels`            | `served_questions`                  |
 | `invite_live_duel`                                                                               | `live_duels`                   | `served_questions`                  |
 | `get_daily`                                                                                      | `daily_challenge`              | `daily_better_than`                 |
@@ -280,6 +280,7 @@ Nunca se edita una migración ya subida: cualquier cambio va en una nueva. Si re
 | 23  | [`20261217155847_open_quick_match`](../../supabase/migrations/20261217155847_open_quick_match.sql)                                              | Continuar desde la portada la rápida a medias más reciente (menos de 24 h).                      |
 | 24  | [`20261217161014_daily_better_than`](../../supabase/migrations/20261217161014_daily_better_than.sql)                                            | "Mejor que el X % de hoy" en el reto diario.                                                     |
 | 25  | [`20261217161450_served_questions`](../../supabase/migrations/20261217161450_served_questions.sql)                                              | Historial único de preguntas servidas: ningún modo repite lo visto en otro.                      |
+| 26  | [`20261217161842_quick_extended_time`](../../supabase/migrations/20261217161842_quick_extended_time.sql) | Tiempo ampliado (30 s) en la rápida; la partida guarda su tiempo por pregunta. |
 
 ## Trabajar con la base de datos
 
