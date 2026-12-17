@@ -102,7 +102,7 @@ Formato de `reviews.json` (un objeto por pregunta):
 }
 ```
 
-`apply-reviews` parte de la pregunta actual (`export_questions`) y le superpone `fixed`; solo se sustituyen los idiomas incluidos. A la RPC `review_questions` llega solo `externalId`, `verdict`, `note` y `expiresAt`.
+`apply-reviews` parte de la pregunta actual (`export_questions`) y le superpone `fixed`; solo se sustituyen los idiomas incluidos. Si `fixed` no trae `translations` (p. ej. solo cambia la dificultad), reenvía la original sin cambios, porque `import_questions` exige al menos una. A la RPC `review_questions` llega solo `externalId`, `verdict`, `note` y `expiresAt`.
 
 ### Carpeta `.content/`
 

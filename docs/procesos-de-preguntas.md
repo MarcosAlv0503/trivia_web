@@ -108,33 +108,57 @@ Así también puedes programarlo con el Programador de tareas de Windows, en lug
 
 Se usan las **tareas locales** de la app **Claude Code Desktop**. Se ejecutan en tu ordenador, contra la BD local o contra producción según el apartado 7.
 
+### Antes de crearlas: permisos (una sola vez)
+
+La tarea no recibe tu instrucción tal cual: la app la guarda como una skill propia (`~/.claude/scheduled-tasks/<nombre>/SKILL.md`). Desde ahí `/questions-…` no funciona, porque los tres skills llevan `disable-model-invocation: true` (solo los lanza una persona con `/…`, para que Claude no se ponga a escribir en producción por su cuenta). Por eso la instrucción le pide **leer** el `SKILL.md` y seguir sus pasos. Así no se aplican los permisos de su `allowed-tools`, y en modo Manual "permitir siempre" no vale para escribir archivos (solo para esa ejecución). Los mismos permisos van en el bloque `permissions` de `.claude/settings.local.json`, junto al `env`:
+
+```json
+"permissions": {
+  "allow": [
+    "Bash(pnpm -s questions *)",
+    "PowerShell(pnpm -s questions *)",
+    "Edit(./.content/**)",
+    "Write(./.content/**)",
+    "WebSearch",
+    "WebFetch"
+  ]
+}
+```
+
+Los comandos con `--confirmed` siguen pidiendo permiso: la regla `ask` de `.claude/settings.json` manda sobre `allow`.
+
 ### Crear cada tarea
 
-1. En la app de escritorio: pestaña **Code** (icono `</>`, arriba a la izquierda; la de al lado es la del chat, cuyas tareas no sirven aquí) → **Scheduled** / **Programadas** (en la barra lateral o en su menú **More**) → **New task** / **Nueva tarea**. Si pregunta, elige **Set up manually** y **Local**.
-2. Rellena:
-   - **Name:** p. ej. `preguntas-generar`.
-   - **Instructions:** el comando de la tabla de abajo, p. ej. `/questions-generate 42`.
-   - **Modo de permisos:** **Manual**, en la barra de la instrucción. No uses **Bypass permissions**: podría saltarse las confirmaciones del apartado 7.
-   - **Modelo:** el selector de la misma barra.
-     - Opus razona mejor (recomendado para revisar).
-     - Sonnet consume menos cuota (suficiente para generar y traducir).
-   - **Solo en este ordenador:** en **Advanced settings**, activa **Only on this computer**.
-   - **Carpeta:** en **Local folder**, la del repo (`trivia_web`).
-   - **Worktree:** **desactivado** (se cambia en **Edit**, tras crearla; viene así por defecto). Una copia aislada del repo no tiene `node_modules`, y el script no podría conectar con Supabase.
-   - **Trigger:** **Daily**, a la hora de la tabla de abajo (si no deja elegirla al crear, en **Edit**).
-3. Pulsa **Run now** una vez y quédate mirando. Cada vez que pida permiso para un comando o herramienta, elige **always allow**. Las siguientes ejecuciones ya no preguntarán (se revisa en el panel **Always allowed** de la tarea). Si no lo haces, una ejecución programada se quedará parada esperando tu permiso. **Excepción:** los comandos con `--confirmed` preguntan siempre (apartado 7); nunca los apruebes para siempre.
+1. En la app de escritorio: pestaña **</>** (Code; la del chat no sirve) → **Programadas** → **Nueva tarea** → **Configurar manualmente**.
+2. **Lo primero:** abre **Configuración avanzada** y activa **Solo en esta computadora**. Sin eso la tarea se crea **en la nube** (aparecen "Repositorio" y "Entorno de nube: Default") y no puede llegar a producción. Al activarlo aparece **Carpeta local**. **Nunca** pongas la clave secreta en las variables de un entorno de nube.
+3. Rellena:
+   - **Nombre** y **Descripción:** los de la tabla de abajo.
+   - **Instrucciones:** la de la tabla de abajo, tal cual.
+   - **Carpeta local:** `trivia_web`.
+   - En la barra de las instrucciones: permisos **Manual** (nunca **Bypass permissions**: se saltaría las confirmaciones del apartado 7) y el modelo de la tabla. Opus razona mejor (para revisar); Sonnet gasta menos cuota (para generar y traducir).
+   - **Activador:** **Diario**, a la hora de la tabla.
+4. Pulsa **Crear** (si pregunta si confías en la carpeta, acepta). En **Editar**, comprueba que **Worktree** está sin marcar (viene así): una copia aislada del repo no tiene `node_modules` ni `settings.local.json`.
+5. Pulsa **Ejecutar ahora** y quédate mirando:
+   - Que trabaje en producción: el `BD:` de sus comandos debe decir `uutsktmxmpmcrekkgoho.supabase.co` (está dentro de cada paso; despliégalo con **>**). Si dice `BD: local`, no ha cargado `settings.local.json`: párala. En tu terminal `pnpm questions status` dice `BD: local` porque allí no están esas variables; para ver producción, pídeselo a Claude Code.
+   - Que no pida permisos. Si pide uno para `pnpm -s questions …` sin `--confirmed`, una web o un archivo de `.content/`, **Permitir siempre**. Si quiere escribir archivos con un comando (`cat > …`, un script), **Denegar** y dile que use la herramienta Write: un comando así cambia cada día y pararía las siguientes ejecuciones. Un comando con `--confirmed` nunca se aprueba para siempre.
 
-4. **Comprueba esa primera ejecución:**
-   - Que siga los pasos del proceso. La documentación no aclara si una tarea admite `/comando` como instrucción. Si no lo reconoce, cambia la instrucción por `Lee .claude/skills/questions-generate/SKILL.md y sigue sus pasos con estos argumentos: 42` (y lo mismo con cada proceso).
-   - Que trabaje en producción: la salida de sus comandos debe decir `BD: uutsktmxmpmcrekkgoho.supabase.co`. Si dice `BD: local`, la tarea no ha cargado el `env` de `.claude/settings.local.json`: párala. `pnpm questions status` en tu terminal también dice `BD: local`, porque allí esas variables no existen; para ver producción, pídeselo a Claude Code.
+### Las tres tareas (ajusta las cantidades a tu cuota)
 
-### Calendario recomendado (ajústalo a tu cuota)
+| Nombre | Descripción | Modelo | Hora |
+| --- | --- | --- | --- |
+| `preguntas-generar` | Genera borradores de preguntas | Sonnet | Diaria, 10:07 |
+| `preguntas-revisar` | Revisa y aprueba los borradores de preguntas | Opus | Diaria, 12:07 |
+| `preguntas-traducir` | Traduce al inglés las preguntas aprobadas | Sonnet | Diaria, 14:07 |
 
-| Tarea | Instrucción | Cuándo |
-| --- | --- | --- |
-| `preguntas-generar` | `/questions-generate 42` | Diaria, 10:07 |
-| `preguntas-revisar` | `/questions-review 42` | Diaria, 12:07 |
-| `preguntas-traducir` | `/questions-translate en 60` | Diaria, 14:07 |
+Instrucciones, en el mismo orden (la cantidad va tras "argumentos"):
+
+```text
+Lee .claude/skills/questions-generate/SKILL.md y sigue tú mismo sus pasos, con estos argumentos (donde ponga $ARGUMENTS): 42. No uses la herramienta Skill. Escribe los archivos de .content/ solo con la herramienta Write y no ejecutes más comandos que pnpm -s questions …
+
+Lee .claude/skills/questions-review/SKILL.md y sigue tú mismo sus pasos, con estos argumentos (donde ponga $ARGUMENTS): 42. No uses la herramienta Skill. Es una ejecución programada: nunca ejecutes comandos con --confirmed; deja pendiente lo que lo necesite y dilo en el resumen. Escribe los archivos de .content/ solo con la herramienta Write y no ejecutes más comandos que pnpm -s questions …
+
+Lee .claude/skills/questions-translate/SKILL.md y sigue tú mismo sus pasos, con estos argumentos (donde ponga $ARGUMENTS): en 60. No uses la herramienta Skill. Escribe los archivos de .content/ solo con la herramienta Write y no ejecutes más comandos que pnpm -s questions …
+```
 
 - Usa minutos que no sean en punto: las tareas programadas en punto pueden arrancar varios minutos tarde.
 - Deja tiempo entre tareas, para que la revisión vea lo recién generado y la traducción lo recién aprobado.
@@ -144,8 +168,8 @@ Se usan las **tareas locales** de la app **Claude Code Desktop**. Se ejecutan en
 
 - Solo se ejecutan con **la app abierta y el ordenador despierto**. Si estaba dormido, al despertar se hace **una** ejecución de recuperación (no una por cada vez perdida).
 - Para que el ordenador no se suspenda solo: **Settings → This computer → System → Keep computer awake**. Cerrar la tapa del portátil lo duerme igualmente.
-- Cada ejecución aparece en la barra lateral, en **Scheduled**: ahí ves qué ha hecho y respondes permisos pendientes.
-- Pausar o reanudar: interruptor **Active / Paused** en el detalle de la tarea.
+- Cada ejecución aparece en el historial de la tarea, en **Programadas**: ahí ves qué ha hecho y respondes permisos pendientes.
+- Pausar o reanudar: interruptor **Activo** en el detalle de la tarea.
 
 ---
 
@@ -220,7 +244,7 @@ Con ellas definidas, **todo** lo que hagan los procesos va a ese proyecto (con `
 | Añadir un idioma | Ver "Añadir un idioma" |
 | Añadir una categoría | Ver "Añadir una categoría" |
 
-Los tres `SKILL.md` empiezan con una cabecera (`---`). Su línea `allowed-tools` lista los comandos y herramientas que el proceso puede usar sin pedir permiso. **Si cambias un skill para que use un comando o herramienta nuevos, añádelo ahí**, o las ejecuciones programadas se pararán a pedir permiso.
+Los tres `SKILL.md` empiezan con una cabecera (`---`). Su línea `allowed-tools` lista los comandos y herramientas que el proceso puede usar sin pedir permiso. **Si cambias un skill para que use un comando o herramienta nuevos, añádelo ahí y al bloque `permissions` de `.claude/settings.local.json`** (apartado 4), o las ejecuciones programadas se pararán a pedir permiso.
 
 ### Cambiar los criterios o los pasos
 
@@ -301,7 +325,8 @@ Por ejemplo, el futuro texto "¿Sabías que…?". Hace falta:
 | --- | --- |
 | `/questions-…` no aparece | Abre una conversación nueva en la carpeta del repo: los skills se cargan al empezarla. |
 | Error al ejecutar `pnpm questions …` (falla `supabase status`) | Supabase local no está en marcha: abre Docker Desktop y ejecuta `pnpm db:start`. |
-| Una tarea programada no termina | Está esperando un permiso: ábrela en **Scheduled**, aprueba con **always allow** y no volverá a pedirlo. |
+| Una tarea programada no termina | Está esperando un permiso: ábrela en **Programadas**. Si es lo normal del proceso, **Permitir siempre**; si se repite cada día, falta en el bloque `permissions` de `.claude/settings.local.json` (apartado 4). |
+| Una tarea dice que el skill "solo lo puede invocar el usuario" | La instrucción es `/questions-…`: cámbiala por la del apartado 4 (leer el `SKILL.md`). |
 | Una tarea no se ejecutó | El ordenador estaba dormido o la app cerrada (ver apartado 4). Al volver se hace una ejecución de recuperación. |
 | La ejecución se corta a medias | Has llegado al límite de uso del plan. Lo ya importado se conserva; baja la cantidad o la frecuencia. |
 | `pregunta <id>: …` al importar | Esa pregunta no pasa la validación de la BD (respuestas repetidas, categoría inexistente…). **No se ha importado nada de ese lote.** Corrige el archivo de `.content/` y repite el comando que falló. |

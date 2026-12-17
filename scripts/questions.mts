@@ -246,7 +246,7 @@ type Review = {
   verdict: string;
   note?: string;
   expiresAt?: string;
-  fixed?: Partial<Question> & Pick<Question, "translations">;
+  fixed?: Partial<Question>;
 };
 
 const formatTranslation = (t: Translation) =>
@@ -281,14 +281,16 @@ async function applyReviews(file: string) {
   const isHeld = (r: Review) =>
     isProtected(find(r.externalId)) && (r.verdict !== "approve" || !!r.fixed || !!r.expiresAt);
   const reviews = received.filter((r) => !isHeld(r));
-  // Una corrección parte de la pregunta actual: basta con indicar lo que cambia (al menos las traducciones).
+  // Una corrección parte de la pregunta actual: basta con indicar lo que cambia. import_questions exige
+  // al menos una traducción, así que sin traducciones corregidas reenvía la original tal cual.
   const fixes = reviews.flatMap((r) => {
     const current = all.find((q) => q.externalId === r.externalId);
     if (!r.fixed || !current) return [];
+    const source = sourceLocale(current);
     return [
       {
         ...importable({ ...current, ...r.fixed, externalId: r.externalId }),
-        translations: r.fixed.translations,
+        translations: r.fixed.translations ?? { [source]: current.translations[source]! },
       },
     ];
   });
