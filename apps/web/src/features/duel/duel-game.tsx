@@ -34,7 +34,7 @@ import { XpGain } from "@/features/progress/xp-gain";
 import { createClient } from "@/lib/supabase/client";
 import { startDuel } from "./start-duel";
 import type { Duel, DuelAnswerResult, DuelPlayer, DuelQuestion } from "./types";
-import { DuelIcon, WhiteFlagIcon } from "@/components/icons";
+import { DuelIcon, NudgeIcon, WhiteFlagIcon } from "@/components/icons";
 
 // Pausa para ver la categoría que ha salido antes de la primera pregunta.
 const AFTER_SPIN_MS = 900;
@@ -140,6 +140,16 @@ export function DuelGame({ duelId }: { duelId: string }) {
     setBusy(true);
     const { error } = await supabase.rpc(action, { duel_id: duelId });
     if (error) setActionError("generic");
+    await showOverview();
+    setBusy(false);
+  }
+
+  async function nudge() {
+    setBusy(true);
+    setActionError(undefined);
+    const { error } = await supabase.rpc("nudge_duel", { duel_id: duelId });
+    // Si ya lo había dado (otra pestaña), al recargar sale cuánto falta.
+    if (error && error.hint !== "nudge_too_soon") setActionError("generic");
     await showOverview();
     setBusy(false);
   }
@@ -378,6 +388,22 @@ export function DuelGame({ duelId }: { duelId: string }) {
                 name: duel.opponent.username,
                 hours: hoursLeft(new Date(duel.deadline), new Date(loadedAt)),
               })}
+            </p>
+          )}
+          {duel.nudgeIn === 0 && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void nudge()}
+              className={buttonClassName("secondary", "flex items-center gap-2")}
+            >
+              <NudgeIcon size={22} />
+              {t("nudge")}
+            </button>
+          )}
+          {!!duel.nudgeIn && (
+            <p className="text-center font-bold text-fg-muted">
+              {t("nudged", { hours: Math.ceil(duel.nudgeIn / 3600) })}
             </p>
           )}
           {!active && duel.result && (

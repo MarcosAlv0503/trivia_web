@@ -16,6 +16,7 @@ Toda fila nace en `notify(...)`. El texto de cada uno está en `messages/*.json`
 | `duel_finished`   | `answer_duel_question` (último turno), `surrender_duel` (al otro) y `decline_duel` (al retador)          | El otro jugador                       | Quien provoca el final      | duelo por turnos         | no   | `/duel/<id>`              |
 | `duel_deadline`   | `warn_duel_deadlines` (cada 15 min)                                                                     | A quien le toca jugar                 | Su rival                    | duelo por turnos         | sí   | `/duel/<id>`              |
 | `live_invite`     | `invite_live_duel`                                                                                      | El invitado                           | Quien reta                  | duelo relámpago          | no   | Aceptar y Rechazar en el aviso |
+| `duel_nudge` | `nudge_duel` (quien espera da un toque) | El rival, salvo que haya apagado `nudges` | Quien da el toque | duelo por turnos | sí | `/duel/<id>` |
 
 No generan aviso: crear un duelo, que venza un plazo (`timeout`), eliminar a un amigo, rechazar una solicitud ni el resultado de un relámpago.
 
@@ -28,7 +29,7 @@ No generan aviso: crear un duelo, que venza un plazo (`timeout`), eliminar a un 
 
 ### Push
 
-- Solo `duel_turn` y `duel_deadline` (te toca; tu turno vence en menos de 6 h). Los demás avisos son solo in-app.
+- `duel_turn`, `duel_deadline` (te toca; tu turno vence en menos de 6 h) y `duel_nudge` (toque del rival). Los demás avisos de `notifications` son solo in-app.
 - Cada tipo se puede apagar en el perfil, por cuenta (`profiles.muted_notices`, vacío por defecto): `duels` (turno y plazo), `nudges` (toques), `daily` (reto disponible), `streak` (racha en peligro) y `friends` (un amigo te ha superado en el reto). Apagar `duels` quita el push, no el aviso dentro de la web.
 - Es opt-in y por dispositivo: se activa en el perfil, pide permiso al navegador y guarda la suscripción de ese dispositivo. Máximo 10 dispositivos por cuenta (se conservan los más recientes).
 - Al cerrar sesión, el dispositivo se da de baja. Un navegador compartido pasa a la cuenta que lo vuelve a registrar.
@@ -62,7 +63,7 @@ flowchart LR
 
 ### Push
 
-1. El `INSERT` en `notifications` dispara `notifications_send_push` solo si el `kind` es `duel_turn` o `duel_deadline`. `send_push()` sale sin hacer nada si el destinatario tiene `duels` en `muted_notices`; si no, llama a `push_to(destinatario, {kind, actorName, duelId})`.
+1. El `INSERT` en `notifications` dispara `notifications_send_push` solo si el `kind` es `duel_turn`, `duel_deadline` o `duel_nudge`. `send_push()` sale sin hacer nada si el destinatario tiene `duels` en `muted_notices`; si no, llama a `push_to(destinatario, {kind, actorName, duelId})`.
 2. `push_to(target, payload)` lee del Vault la URL de la función y el secreto compartido. Si falta alguno, o el destinatario no tiene suscripciones, termina sin hacer nada.
 3. Si no, `net.http_post` (`pg_net`, asíncrono: se envía tras confirmar la transacción) llama a la Edge Function con `Authorization: Bearer <secreto>` y el cuerpo `payload` más `userId` y `locale` (el idioma del perfil).
 4. La función [`push`](../../supabase/functions/push/index.ts) comprueba el secreto (si no, 401), lee con la clave de servicio las suscripciones del usuario y envía a cada una con `web-push` (VAPID, `TTL` de 24 h) el cuerpo recibido sin `userId`. Las suscripciones que responden 404 o 410 (permiso retirado, app desinstalada) se borran. Devuelve `{sent, removed}`. No reintenta.
@@ -76,7 +77,7 @@ flowchart LR
 - **Proxy** ([`proxy.ts`](../../apps/web/src/proxy.ts)): el matcher deja fuera `manifest.webmanifest`, `sw.js`, `icon/` y `apple-icon`, que el navegador pide sin sesión.
 - **Service worker** ([`app/sw.js/route.ts`](../../apps/web/src/app/sw.js/route.ts)): es un Route Handler `force-static` que genera el JavaScript en el build con los textos `Metadata.title` y `Notifications` de todos los idiomas incrustados (cabecera `Cache-Control: no-cache`). Hace cuatro cosas:
   - `install`: `skipWaiting`; `activate`: `clients.claim`.
-  - `push`: elige el texto según `locale` (si no existe, el idioma por defecto), sustituye `{name}` por `actorName` y llama a `showNotification(título, { body, icon: "/icon/192", tag: duelId o kind, data: { url } })`, con `url` = `/duel/<duelId>` o `/`.
+  - `push`: elige el texto según `locale` (si no existe, el idioma por defecto; si es una lista, uno al azar), sustituye `{name}` por `actorName` y llama a `showNotification(título, { body, icon: "/icon/192", tag: duelId o kind, data: { url } })`, con `url` = `/duel/<duelId>` o `/`.
   - `notificationclick`: cierra el aviso y enfoca una ventana con esa URL o abre una nueva.
   - No intercepta peticiones (sin `fetch`): no hay caché offline; solo sirve para instalar la app y recibir avisos.
 - **Instalar**: lo ofrece el navegador (en iPhone y iPad, Compartir > Añadir a pantalla de inicio); no hay pantalla propia. Pendiente de comprobar en un móvil real ([CLAUDE.md](../../CLAUDE.md), Fase 4 tarea 2).
@@ -120,12 +121,12 @@ Avisos in-app ([friends_and_duels:28](../../supabase/migrations/20261016165743_f
 | ------------ | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`         | `bigint`      | Clave primaria (identidad).                                                                                                                   |
 | `user_id`    | `uuid`        | Receptor. FK a `auth.users`, `on delete cascade`.                                                                                             |
-| `kind`       | `text`        | CHECK `notifications_kind_check`: `friend_request`, `friend_accepted`, `duel_turn`, `duel_finished`, `duel_deadline` o `live_invite`.        |
+| `kind`       | `text`        | CHECK `notifications_kind_check`: `friend_request`, `friend_accepted`, `duel_turn`, `duel_finished`, `duel_deadline`, `live_invite` o `duel_nudge`.        |
 | `actor_name` | `text`        | Nombre de usuario de quien lo provoca, copiado al crearlo para no hacer más consultas.                                                        |
 | `duel_id`    | `uuid`        | Sin clave foránea: duelo por turnos o, en `live_invite`, duelo relámpago. Nulo en los de amistad.                                            |
 | `created_at` | `timestamptz` | `now()`.                                                                                                                                      |
 
-Índice `notifications_user_idx (user_id, created_at)`. Permisos: política `notifications: lectura de los propios` (`select`, `user_id = (select auth.uid())`) y `grant select` para `authenticated`; sin escritura. Publicada en `supabase_realtime` solo si la publicación existe ([L52](../../supabase/migrations/20261016165743_friends_and_duels.sql#L52); el CI, que solo arranca Postgres, no la tiene). El CHECK se ha ampliado dos veces (se borra y se recrea con la lista completa): nació con 4 tipos en `friends_and_duels`, `duel_deadline` se añadió en [push_notifications:10](../../supabase/migrations/20261018174952_push_notifications.sql#L10) y `live_invite` en [live_duels:179](../../supabase/migrations/20261021141452_live_duels.sql#L179). Vigente: la de `live_duels`.
+Índice `notifications_user_idx (user_id, created_at)`. Permisos: política `notifications: lectura de los propios` (`select`, `user_id = (select auth.uid())`) y `grant select` para `authenticated`; sin escritura. Publicada en `supabase_realtime` solo si la publicación existe ([L52](../../supabase/migrations/20261016165743_friends_and_duels.sql#L52); el CI, que solo arranca Postgres, no la tiene). El CHECK se ha ampliado dos veces (se borra y se recrea con la lista completa): nació con 4 tipos en `friends_and_duels`, `duel_deadline` se añadió en [push_notifications:10](../../supabase/migrations/20261018174952_push_notifications.sql#L10) `live_invite` en [live_duels:179](../../supabase/migrations/20261021141452_live_duels.sql#L179) y `duel_nudge` en [`duel_nudges`](../../supabase/migrations/20261218013735_duel_nudges.sql), la vigente.
 
 ### `push_subscriptions`
 
@@ -161,7 +162,7 @@ Sin `execute` para el cliente (`revoke ... from public, anon, authenticated`).
 | `push_to` | `target uuid`, `payload jsonb` | nada | Ver "Push", pasos 2 y 3. [`notice_preferences`](../../supabase/migrations/20261218013313_notice_preferences.sql) |
 | `warn_duel_deadlines` | ninguno | `integer` (avisos creados) | Ver "Aviso de plazo". [push_notifications:104](../../supabase/migrations/20261018174952_push_notifications.sql#L104) |
 
-- Trigger `notifications_send_push`: `after insert on notifications for each row when (new.kind in ('duel_turn', 'duel_deadline'))` ([L95](../../supabase/migrations/20261018174952_push_notifications.sql#L95)). Si añades un tipo con push, hay que recrearlo.
+- Trigger `notifications_send_push`: `after insert on notifications for each row when (new.kind in ('duel_turn', 'duel_deadline', 'duel_nudge'))`; vigente en [`duel_nudges`](../../supabase/migrations/20261218013735_duel_nudges.sql) (antes [L95](../../supabase/migrations/20261018174952_push_notifications.sql#L95)). Si añades un tipo con push, hay que recrearlo.
 - pg_cron: job `warn-duel-deadlines`, `*/15 * * * *`, `select public.warn_duel_deadlines()` ([L131](../../supabase/migrations/20261018174952_push_notifications.sql#L131)). Es la única tarea programada del proyecto.
 - Extensiones: `pg_net` y `pg_cron` (esta con `schema pg_catalog`), creadas en la misma migración ([L6](../../supabase/migrations/20261018174952_push_notifications.sql#L6)).
 - Vault: la URL de la función y el secreto compartido, leídos de `vault.decrypted_secrets` por nombre (`push_function_url`, `push_webhook_secret`).
@@ -186,7 +187,7 @@ Sin `execute` para el cliente (`revoke ... from public, anon, authenticated`).
 
 1. Migración nueva que recree `notifications_kind_check` con la lista completa y, si lleva push, el trigger `notifications_send_push` con el tipo añadido.
 2. Llamar a `notify(...)` desde la función que lo provoca.
-3. Texto en `Notifications` de `es.json` y `en.json` (lo usan los avisos in-app y el service worker; solo admite el marcador `{name}`).
+3. Texto en `Notifications` de `es.json` y `en.json` (lo usan los avisos in-app y el service worker; solo admite el marcador `{name}`). Puede ser una lista de variantes: el push elige una al azar y el aviso in-app la del `id` del aviso (`text()` en `notification-toasts.tsx`, que hoy solo lo hace con `duel_nudge`).
 4. Añadir el tipo a `NotificationRow["kind"]` en `notification-toasts.tsx` y decidir adónde lleva.
 
 ## Tests

@@ -208,6 +208,8 @@
     "spin": "Spin the wheel",
     "play": "Play round {round}",
     "waiting": "Waiting for {name} · {hours} h left",
+    "nudge": "Nudge",
+    "nudged": "Nudge sent! You can send another in {hours} h",
     "yourTurn": "Your turn!",
     "waitingShort": "Waiting",
     "decline": "Decline duel",
@@ -300,6 +302,12 @@
     "duel_deadline": "Your turn against {name} ends soon. Play now!",
     "close": "Close",
     "live_invite": "{name} challenges you to a lightning duel!",
+    "duel_nudge": [
+      "Knock knock. {name} is waiting in your duel. Anyone home? uwu",
+      "{name} nudged you: it's your turn! Whenever you're ready... (now, though)",
+      "{name} is getting impatient in your duel >:( Tick, tock",
+      "{name} asks if you're scared. Are you? Play your turn >:)"
+    ],
     "accept": "Accept",
     "decline": "Decline"
   },

@@ -208,6 +208,8 @@
     "spin": "Girar la ruleta",
     "play": "Jugar ronda {round}",
     "waiting": "Esperando a {name} · quedan {hours} h",
+    "nudge": "Dar un toque",
+    "nudged": "¡Toque enviado! Podrás dar otro en {hours} h",
     "yourTurn": "¡Te toca!",
     "waitingShort": "Esperando",
     "decline": "Rechazar duelo",
@@ -300,6 +302,12 @@
     "duel_deadline": "Tu turno contra {name} se acaba pronto. ¡Juega ya!",
     "close": "Cerrar",
     "live_invite": "¡{name} te reta a un duelo relámpago!",
+    "duel_nudge": [
+      "Toc, toc. {name} te espera en vuestro duelo. ¿Hay alguien? uwu",
+      "{name} te da un toque: ¡te toca! Cuando quieras... (pero ya)",
+      "{name} se está impacientando en vuestro duelo >:( Tic, tac",
+      "{name} pregunta si te da miedo. ¿Te da miedo? Juega tu turno >:)"
+    ],
     "accept": "Aceptar",
     "decline": "Rechazar"
   },

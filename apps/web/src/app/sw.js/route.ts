@@ -24,8 +24,10 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : {};
   const t = TEXTS[data.locale] || TEXTS[${JSON.stringify(defaultLocale)}];
-  // Los textos de aviso solo usan el marcador {name}.
-  const body = (t[data.kind] || "").replace("{name}", data.actorName || "");
+  // Los textos de aviso solo usan el marcador {name}; los que tienen varios (con humor), uno al azar.
+  const pool = t[data.kind] || "";
+  const text = Array.isArray(pool) ? pool[Math.floor(Math.random() * pool.length)] : pool;
+  const body = text.replace("{name}", data.actorName || "");
   event.waitUntil(
     self.registration.showNotification(t.title, {
       body,

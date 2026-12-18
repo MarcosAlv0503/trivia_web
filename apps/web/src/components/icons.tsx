@@ -93,6 +93,16 @@ export const FriendsIcon = (p: IconProps) => (
   </Stroke>
 );
 
+/** Mano que da un toque (duelo por turnos). */
+export const NudgeIcon = (p: IconProps) => (
+  <Stroke {...p} width={2.2}>
+    <path d="M9.5 16.5V7a1.5 1.5 0 0 1 3 0v5" />
+    <path d="M12.5 11a1.5 1.5 0 0 1 3 0v1.5" />
+    <path d="M15.5 12a1.5 1.5 0 0 1 3 0v3a6.5 6.5 0 0 1-6.5 6.5h-.5a5.5 5.5 0 0 1-4.6-2.5L5 16.2a1.5 1.5 0 0 1 2.4-1.8l2.1 2.1" />
+    <path d="M6.5 4.5 7.6 5.6M16.5 4.5l-1.1 1.1M11 2v1.4" />
+  </Stroke>
+);
+
 // Relleno (partículas de celebración) --------------------------------------------------------------
 
 export const StarIcon = (p: IconProps) => (

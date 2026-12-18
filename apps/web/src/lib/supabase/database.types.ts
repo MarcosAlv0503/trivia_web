@@ -148,6 +148,33 @@ export type Database = {
         };
         Relationships: [];
       };
+      duel_nudges: {
+        Row: {
+          duel_id: string;
+          sender_id: string;
+          sent_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          duel_id: string;
+          sender_id: string;
+          sent_at?: string;
+        };
+        Update: {
+          duel_id?: string;
+          sender_id?: string;
+          sent_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "duel_nudges_duel_id_fkey";
+            columns: ["duel_id"];
+            isOneToOne: false;
+            referencedRelation: "duels";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       duel_plays: {
         Row: {
           answer_order: number[];
@@ -1082,6 +1109,16 @@ export type Database = {
         };
         Returns: string;
       };
+      duel_nudge_wait: {
+        Args: {
+          d: Omit<
+            Database["public"]["Tables"]["duels"]["Row"],
+            Database["public"]["Tables"]["duels"]["ComputedFields"]
+          >;
+          uid: string;
+        };
+        Returns: number;
+      };
       duel_result: {
         Args: {
           d: Omit<
@@ -1219,6 +1256,7 @@ export type Database = {
         Args: { actor: string; notification_kind: string; related_duel?: string; target: string };
         Returns: undefined;
       };
+      nudge_duel: { Args: { duel_id: string }; Returns: number };
       open_quick_match: { Args: Record<PropertyKey, never>; Returns: Json };
       presence_of: { Args: { target: string; viewer: string }; Returns: string };
       push_to: { Args: { payload: Json; target: string }; Returns: undefined };

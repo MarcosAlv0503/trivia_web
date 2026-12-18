@@ -33,7 +33,7 @@ Los secretos del push viven en el Vault de Supabase con los nombres `push_functi
 | `daily_challenges`                                            | Las 7 preguntas de cada día                                              | [reto-diario.md](reto-diario.md)                               |
 | `friendships`                                                 | Amistades y solicitudes                                                  | [amigos-y-duelo.md](amigos-y-duelo.md)                         |
 | `presence`                                                    | Último latido de cada cuenta ("en línea", "jugando")                     | [amigos-y-duelo.md](amigos-y-duelo.md)                         |
-| `duels`, `duel_rounds`, `duel_plays`                          | Duelo por turnos                                                         | [amigos-y-duelo.md](amigos-y-duelo.md)                         |
+| `duels`, `duel_rounds`, `duel_plays`, `duel_nudges` | Duelo por turnos                                                         | [amigos-y-duelo.md](amigos-y-duelo.md)                         |
 | `live_duels`, `live_duel_questions`, `live_duel_answers`      | Duelo relámpago                                                          | [duelo-relampago.md](duelo-relampago.md)                       |
 | `notifications`                                               | Avisos in-app (purga perezosa de los de más de 24 h)                     | [avisos-pwa-y-push.md](avisos-pwa-y-push.md)                   |
 | `push_subscriptions`                                          | Dispositivos suscritos al push web                                       | [avisos-pwa-y-push.md](avisos-pwa-y-push.md)                   |
@@ -172,6 +172,8 @@ Las funciones lanzan `raise exception '<mensaje>' using errcode = ..., hint = '<
 | `match_finished`       | partida terminada                                          | `serve_quick_question`                                                            | —                                                                                                                                                                                      |
 | `daily_expired`        | reto caducado                                              | `serve_quick_question`                                                            | —                                                                                                                                                                                      |
 | `recovery_unavailable` | no se puede recuperar la racha                             | `start_recovery_match`                                                            | —                                                                                                                                                                                      |
+| `not_waiting` | no esperas a tu rival | `nudge_duel` | [duel-game.tsx](../../apps/web/src/features/duel/duel-game.tsx) |
+| `nudge_too_soon` | ya has dado un toque | `nudge_duel` | [duel-game.tsx](../../apps/web/src/features/duel/duel-game.tsx) |
 | `not_friends`          | solo puedes retar a tus amigos                             | `start_duel`, `invite_live_duel`                                                  | [start-duel.ts](../../apps/web/src/features/duel/start-duel.ts), [live/invite.ts](../../apps/web/src/features/live/invite.ts)                                                           |
 | `too_many_duels`       | ya tenéis 3 duelos en curso                                | `start_duel`                                                                      | [start-duel.ts](../../apps/web/src/features/duel/start-duel.ts)                                                                                                                        |
 | `not_your_action`      | no te toca girar                                           | `spin_duel_round`, `serve_duel_question`, `decline_duel`                          | —                                                                                                                                                                                      |
@@ -234,7 +236,7 @@ grep -l "function public.answer_quick_question" supabase/migrations/*.sql | tail
 | `answer_duel_question` (4 versiones)                                                             | `friends_and_duels`            | `question_stats`                    |
 | `answer_quick_question` (4)                                                                      | `quick_matches`                | `quick_extended_time`               |
 | `export_questions` (4)                                                                           | `question_pipeline`            | `question_stats`                    |
-| `get_duel` (4)                                                                                   | `friends_and_duels`            | `answer_marks`                      |
+| `get_duel` (5)                                                                                   | `friends_and_duels`            | `duel_nudges`                      |
 | `list_duels` (3), `search_players` (3)                                                           | `friends_and_duels`            | `xp_and_levels`                     |
 | `get_quick_match` (4)                                                                            | `quick_matches`                | `answer_marks`                      |
 | `answer_live_question`, `live_player_summary`                                                    | `live_duels`                   | `answer_marks`                      |
@@ -297,6 +299,7 @@ Nunca se edita una migración ya subida: cualquier cambio va en una nueva. Si re
 | 30  | [`20261218003118_streak_recovery`](../../supabase/migrations/20261218003118_streak_recovery.sql) | Recuperar la racha con el reto de ayer; `get_daily` con la racha y la recuperación. |
 | 31  | [`20261218003642_shared_streak`](../../supabase/migrations/20261218003642_shared_streak.sql) | Racha compartida con cada amigo en `list_friends`. |
 | 32  | [`20261218013313_notice_preferences`](../../supabase/migrations/20261218013313_notice_preferences.sql) | Tipos de aviso push que se pueden apagar (`profiles.muted_notices`) y envío común `push_to`. |
+| 33  | [`20261218013735_duel_nudges`](../../supabase/migrations/20261218013735_duel_nudges.sql) | Dar un toque al rival en el duelo por turnos (`nudge_duel`, `get_duel.nudgeIn`). |
 
 ## Trabajar con la base de datos
 
@@ -315,7 +318,7 @@ Para comprobar que producción coincide con el repo, compara `select version fro
 
 ## Tests (pgTAP)
 
-320 comprobaciones en [`supabase/tests`](../../supabase/tests). Se ejecutan con `pnpm db:test` y en el job `database` del CI, que levanta solo Postgres. Cada archivo trabaja dentro de una transacción que se deshace al final.
+331 comprobaciones en [`supabase/tests`](../../supabase/tests). Se ejecutan con `pnpm db:test` y en el job `database` del CI, que levanta solo Postgres. Cada archivo trabaja dentro de una transacción que se deshace al final.
 
 | Archivo                                                                               | Pruebas | Qué cubre                                                         |
 | ------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------- |
@@ -333,7 +336,7 @@ Para comprobar que producción coincide con el repo, compara `select version fro
 | [`retention_stats.test.sql`](../../supabase/tests/retention_stats.test.sql)            | 5       | Retención D1/D7                                                   |
 | [`streak.test.sql`](../../supabase/tests/streak.test.sql)                              | 15      | Racha diaria y compartida                                         |
 | [`streak_recovery.test.sql`](../../supabase/tests/streak_recovery.test.sql)            | 27      | Recuperar la racha con el reto de ayer                            |
-| [`notices.test.sql`](../../supabase/tests/notices.test.sql) | 5 | Tipos de aviso apagados, toques y avisos del ajolote |
+| [`notices.test.sql`](../../supabase/tests/notices.test.sql) | 16 | Tipos de aviso apagados, toques y avisos del ajolote |
 
 ## Detalles a tener en cuenta
 

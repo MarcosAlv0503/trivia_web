@@ -29,6 +29,8 @@ export type Duel = {
   deadline: string;
   nextAction: DuelAction;
   canDecline: boolean;
+  /** Segundos hasta poder dar otro toque (0: ya); `null` si no se puede (te toca a ti o terminó). */
+  nudgeIn: number | null;
   /** XP ganada en este duelo; `null` hasta terminar (o si no sumó nada). */
   xpGain: XpGained | null;
   me: DuelPlayer;

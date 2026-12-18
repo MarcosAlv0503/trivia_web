@@ -22,7 +22,8 @@ export type NotificationRow = {
     | "duel_turn"
     | "duel_finished"
     | "duel_deadline"
-    | "live_invite";
+    | "live_invite"
+    | "duel_nudge";
   actor_name: string;
   /** Duelo por turnos o, en `live_invite`, duelo relámpago. */
   duel_id: string | null;
@@ -38,6 +39,13 @@ export function NotificationToasts({ userId }: { userId: string }) {
   const router = useRouter();
   const [supabase] = useState(createClient);
   const [toasts, setToasts] = useState<NotificationRow[]>([]);
+
+  // Los que tienen varios textos (con humor) eligen uno según el id, para que no cambie al volver a pintarse.
+  const text = (row: NotificationRow) => {
+    if (row.kind !== "duel_nudge") return t(row.kind, { name: row.actor_name });
+    const variants = t.raw(row.kind) as string[];
+    return variants[row.id % variants.length]!.replace("{name}", row.actor_name);
+  };
 
   const dismiss = (id: number) => setToasts((current) => current.filter((x) => x.id !== id));
 
@@ -94,7 +102,7 @@ export function NotificationToasts({ userId }: { userId: string }) {
           >
             {toast.kind === "live_invite" ? (
               <div className="flex flex-1 flex-wrap items-center gap-2 py-1">
-                <p className="flex-1 font-bold">{t(toast.kind, { name: toast.actor_name })}</p>
+                <p className="flex-1 font-bold">{text(toast)}</p>
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -118,7 +126,7 @@ export function NotificationToasts({ userId }: { userId: string }) {
                 onClick={() => dismiss(toast.id)}
                 className="flex-1 py-2 font-bold"
               >
-                {t(toast.kind, { name: toast.actor_name })}
+                {text(toast)}
               </Link>
             )}
             <button
