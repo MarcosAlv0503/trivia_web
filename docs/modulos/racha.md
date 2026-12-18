@@ -55,6 +55,12 @@ Rendimiento medido en local: 50 amigos con 30 días compartidos, unos 12 ms; el 
 
 Las fases del icono, desde cuántos días se ve la racha compartida y el espejo de los 4 aciertos están en [`game-core/src/streak.ts`](../../packages/game-core/src/streak.ts) ([game-core.md](game-core.md)).
 
+## Interfaz
+
+- [`StreakIcon`](../../apps/web/src/components/streak-icon.tsx): icono de cada fase y su variante apagada ([sistema-visual.md](sistema-visual.md)).
+- [`StreakSticker`](../../apps/web/src/features/streak/streak-sticker.tsx): pegatina con la transformación de fase y los sonidos `streak` y `streakUp`.
+- Muestrario en `/dev/ui` > "Racha: iconos y pegatina".
+
 ## Base de datos
 
 ### `streak_days`

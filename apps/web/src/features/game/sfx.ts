@@ -16,6 +16,9 @@ export type Sound =
   | "spin"
   | "win"
   | "levelUp"
+  // Racha: pegatina al terminar el reto y transformación del icono al subir de fase.
+  | "streak"
+  | "streakUp"
   // Finales de partida (MatchOutcome).
   | "victory"
   | "defeat"
@@ -142,6 +145,25 @@ function knock(e: Engine, at: number, freq: number, volume: number, decay = 0.03
   src.stop(at + decay + 0.05);
 }
 
+/** Soplo: ruido filtrado cuyo tono sube (o baja) de `from` a `to` Hz. */
+function whoosh(e: Engine, at: number, duration: number, from: number, to: number, volume: number) {
+  const src = e.ctx.createBufferSource();
+  src.buffer = e.noise;
+  src.loop = true;
+  const filter = e.ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.Q.value = 4;
+  filter.frequency.setValueAtTime(from, at);
+  filter.frequency.exponentialRampToValueAtTime(to, at + duration);
+  const gain = e.ctx.createGain();
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(volume, at + duration * 0.8);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + duration + 0.08);
+  src.connect(filter).connect(gain).connect(e.out);
+  src.start(at);
+  src.stop(at + duration + 0.1);
+}
+
 const SOUNDS: Record<Sound, (e: Engine, t: number) => void> = {
   correct: (e, t) => {
     tone(e, MALLET, G5, t, 0.32, 0.5);
@@ -179,6 +201,20 @@ const SOUNDS: Record<Sound, (e: Engine, t: number) => void> = {
   levelUp: (e, t) => {
     [G5, C6, E6, G6].forEach((f, i) => tone(e, BELL, f, t + i * 0.1, 0.11, 1.2));
     [C6, E6, G6].forEach((f) => tone(e, BELL, f, t + 0.45, 0.06, 2));
+  },
+  // Racha: un golpe de marimba y dos campanas que suben.
+  streak: (e, t) => {
+    tone(e, MALLET, C5, t, 0.26, 0.5);
+    tone(e, BELL, G5, t + 0.08, 0.1, 1);
+    tone(e, BELL, C6, t + 0.2, 0.1, 1.4);
+  },
+  // Transformación (0,6 s): un soplo que sube con un trino acelerado y, al cambiar el icono, un acorde de campanas.
+  streakUp: (e, t) => {
+    whoosh(e, t, 0.6, 300, 3200, 0.22);
+    [C5, E5, G5, C6, E6].forEach((f, i) => tone(e, MALLET, f, t + 0.6 * (i / 5) ** 0.7, 0.14, 0.3));
+    knock(e, t + 0.6, 1800, 0.3, 0.08);
+    [C6, E6, G6].forEach((f) => tone(e, BELL, f, t + 0.6, 0.09, 1.8));
+    tone(e, MALLET, C4, t + 0.6, 0.28, 1.2);
   },
   // Fiesta: palmas de madera, arpegio saltarín de marimba, trino y acorde de campanas.
   victory: (e, t) => {

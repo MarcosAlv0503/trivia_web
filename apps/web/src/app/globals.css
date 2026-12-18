@@ -26,6 +26,11 @@
   --color-sticker: #01080c; /* borde y sombra de las piezas tipo pegatina: más oscuro que cualquier fondo */
   --color-ok: #3be07a;
   --color-ko: #ff4d5e;
+  /* Icono de la racha (components/streak-icon.tsx): la gota y las llamas que no salen de los demás tokens. */
+  --color-streak-drop: #6fd8f5;
+  --color-streak-orange: #ff8a3d;
+  --color-streak-violet: #9b5cff;
+  --color-streak-electric: #dcc6ff;
 
   --radius-card: 18px;
   --shadow-sticker: 0 5px 0 var(--color-sticker);

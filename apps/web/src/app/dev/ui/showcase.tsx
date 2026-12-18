@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { LIVE, type OutcomeKind, type TitleLevel } from "@trivia/game-core";
+import { LIVE, STREAK, streakStage, type OutcomeKind, type TitleLevel } from "@trivia/game-core";
 import { AnalogClock } from "@/components/analog-clock";
 import { buttonClassName } from "@/components/button";
 import { Mascot } from "@/components/mascot";
@@ -12,7 +12,9 @@ import { Wheel } from "@/components/wheel";
 import { AnswerFeedback } from "@/features/game/answer-feedback";
 import { MatchOutcome } from "@/features/game/match-outcome";
 import { Avatar } from "@/features/profile/avatar";
+import { StreakIcon } from "@/components/streak-icon";
 import { TitleIcon } from "@/components/title-icon";
+import { StreakSticker } from "@/features/streak/streak-sticker";
 import { LevelBadge } from "@/features/progress/level-badge";
 import { LevelCard } from "@/features/progress/level-card";
 import { XpGain } from "@/features/progress/xp-gain";
@@ -65,6 +67,7 @@ export function Showcase() {
   const [xp, setXp] = useState<{ id: number; gained: number; total: number } | null>(null);
   const [outcome, setOutcome] = useState<{ kind: OutcomeKind; names?: string[] } | null>(null);
   const [clockMs, setClockMs] = useState(42_000);
+  const [streak, setStreak] = useState<{ id: number; from: number; days: number } | null>(null);
 
   function spin() {
     setSpinning(true);
@@ -267,6 +270,62 @@ export function Showcase() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="grid gap-4">
+        <h2 className="text-2xl font-bold">Racha: iconos y pegatina</h2>
+        <ul className="flex flex-wrap gap-5">
+          {STREAK.stages.map((days) => (
+            <li key={days} className="flex flex-col items-center gap-1 font-bold">
+              <StreakIcon stage={streakStage(days) as 1} size={56} />
+              <StreakIcon stage={streakStage(days) as 1} size={56} off />
+              <span>desde {days}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="font-bold text-fg-muted">
+          Arriba encendido; abajo apagado (hoy aún no cuenta).
+        </p>
+        <div className="flex flex-wrap items-center gap-4 font-bold">
+          {[20, 36].map((size) => (
+            <span key={size} className="flex items-center gap-1">
+              <StreakIcon stage={3} size={size} />
+              <StreakIcon stage={7} size={size} />
+              {size} px
+            </span>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-3">
+          {[
+            ["Día 5 (sin cambio)", 4, 5],
+            ["Día 3", 2, 3],
+            ["Día 7", 6, 7],
+            ["Día 14", 13, 14],
+            ["Día 30", 29, 30],
+            ["Día 60", 59, 60],
+            ["Día 100", 99, 100],
+            ["Recuperada: 1 a 7", 1, 7],
+          ].map(([label, from, days]) => (
+            <button
+              key={label}
+              type="button"
+              className={buttonClassName("secondary")}
+              onClick={() => setStreak({ id: Date.now(), from: Number(from), days: Number(days) })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="min-h-16">
+          {streak && (
+            <StreakSticker
+              key={streak.id}
+              from={streak.from}
+              days={streak.days}
+              label={`¡Racha de ${streak.days} días!`}
+            />
+          )}
+        </div>
       </section>
 
       <section className="grid gap-4">
