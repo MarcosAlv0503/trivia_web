@@ -8,7 +8,7 @@ El paquete `@trivia/game-core` (`packages/game-core`) reúne lo que el cliente n
 
 - **Código fuente sin compilar.** [package.json](../../packages/game-core/package.json) declara `"type": "module"` y `"exports": { ".": "./src/index.ts" }`. No hay paso de build.
 - **Web.** `apps/web/package.json` lo declara como `"@trivia/game-core": "workspace:*"` y [next.config.ts](../../apps/web/next.config.ts#L8) lo transpila con `transpilePackages: ["@trivia/game-core"]` (decisión del 2026-10-15 en CLAUDE.md, "Paquetes @trivia/* sin compilar").
-- **Una sola puerta de entrada.** Se importa siempre desde la raíz: `import { QUICK, rankPlayers } from "@trivia/game-core"`. [index.ts](../../packages/game-core/src/index.ts) reexporta `duel`, `live`, `outcome`, `quick`, `progress` y `stats`.
+- **Una sola puerta de entrada.** Se importa siempre desde la raíz: `import { QUICK, rankPlayers } from "@trivia/game-core"`. [index.ts](../../packages/game-core/src/index.ts) reexporta `duel`, `live`, `outcome`, `quick`, `progress`, `stats` y `streak`.
 - **Pureza comprobada por el compilador.** [tsconfig.json](../../packages/game-core/tsconfig.json) extiende [tsconfig.base.json](../../tsconfig.base.json) (`strict`, `noUncheckedIndexedAccess`, `lib: ["ES2022"]` sin DOM): usar `window` o `document` no compila. ESLint usa `typescript-eslint` en modo estricto ([eslint.config.mjs](../../packages/game-core/eslint.config.mjs)).
 - **Scripts del paquete:** `lint`, `typecheck` (`tsc --noEmit`) y `test` (`vitest run --passWithNoTests`). El CI los ejecuta con los `pnpm lint`, `pnpm typecheck` y `pnpm test` recursivos ([infraestructura-y-ci.md](infraestructura-y-ci.md)).
 
@@ -32,6 +32,7 @@ El cliente los usa para mostrar (textos de la portada, límites del formulario, 
 | `DUEL.turnHours` | 48 | `interval '48 hours'` en el valor por defecto de `duels.turn_deadline` ([friends_and_duels](../../supabase/migrations/20261016165743_friends_and_duels.sql#L272)) y en `answer_duel_question` ([question_stats](../../supabase/migrations/20261021152204_question_stats.sql#L201)). La web no usa la constante |
 | `DUEL.maxActivePerPair` | 3 | `start_duel`: `>= 3` con hint `too_many_duels` ([duel_round_count_and_limit](../../supabase/migrations/20261016191744_duel_round_count_and_limit.sql#L54)) |
 | `LIVE` (reloj, pausa, invitación, cuenta atrás, puntos) | ver [live.ts](../../packages/game-core/src/live.ts) | `live_clock_end` (60 s y pausa de 1 s como máximo, [live_clock_pause](../../supabase/migrations/20261021144234_live_clock_pause.sql#L13)); 6000 ms en `serve_live_question` y `answer_live_question` ([live_duels](../../supabase/migrations/20261021141452_live_duels.sql#L501)); 30 s de invitación en `settle_live_duels` (L231); 3 s de cuenta atrás en `answer_live_invite` (L376); `live_points`: 13 si `elapsed_ms < 3000`, si no 10 (L240). Detalle en [duelo-relampago.md](duelo-relampago.md) |
+| `STREAK.recoveryMinCorrect` | 4 | Aciertos para salvar la racha con el reto de ayer: `< 4` en el trigger `daily_streak_day` ([streak_recovery](../../supabase/migrations/20261218003118_streak_recovery.sql)). Detalle en [racha.md](racha.md) |
 
 Nada comprueba automáticamente que estos espejos coincidan con SQL: Vitest prueba el TS y pgTAP prueba el SQL por separado.
 
@@ -49,6 +50,7 @@ Nada comprueba automáticamente que estos espejos coincidan con SQL: Vitest prue
 - Qué animación de final toca y los umbrales del empate legendario ([outcome.ts](../../packages/game-core/src/outcome.ts), `LIVE.legendaryDraw`).
 - La clasificación con empates (`rankPlayers`), la fase tras revelar (`phaseAfterReveal`), las horas que quedan de un plazo (`hoursLeft`), la ronda en curso del duelo (`duelPendingRound`) y el umbral de "tu fuerte / tu punto débil" (`HIGHLIGHT_MIN_ANSWERED`).
 - Detalles de interfaz del relámpago: `LIVE.revealMs` (destello de 0,7 s) y `LIVE.warningMs` (reloj rojo y tic-tac).
+- Las fases del icono de la racha (`STREAK.stages`, `streakStage`, `streakStageUp`) y desde cuántos días se enseña la racha compartida (`STREAK.sharedMinDays`). SQL solo da los días.
 
 ### Si cambias una regla
 
@@ -128,6 +130,14 @@ XP, niveles y títulos ([progresion-y-estadisticas.md](progresion-y-estadisticas
 - [`HIGHLIGHT_MIN_ANSWERED`](../../packages/game-core/src/stats.ts#L2) = 10 y `type CategoryStat = { id, answered, correct }`.
 - [`categoryHighlights(stats)`](../../packages/game-core/src/stats.ts#L10): `{ best?, worst? }` con el id de la categoría de mejor y peor % de acierto ("Tu fuerte" / "Tu punto débil"). Solo entran las que tienen al menos 10 respuestas y hacen falta dos. Compara fracciones exactas (`correct / answered`), no % redondeados; si el extremo empata con otra categoría, ese extremo queda sin marcar.
 
+### [streak.ts](../../packages/game-core/src/streak.ts)
+
+Racha diaria ([racha.md](racha.md)).
+
+- [`STREAK`](../../packages/game-core/src/streak.ts): `{ stages: [1, 3, 7, 14, 30, 60, 100], sharedMinDays: 2, recoveryMinCorrect: 4 }`. `stages` son los días con los que empieza cada fase del icono; `recoveryMinCorrect` es espejo del trigger `daily_streak_day`.
+- `StreakStage` (`0` a `7`) y [`streakStage(days)`](../../packages/game-core/src/streak.ts): fase del icono; 0 sin racha, 1 (gota) desde 1 día... 7 (llama morada eléctrica) desde 100.
+- [`streakStageUp(from, to)`](../../packages/game-core/src/streak.ts): si al pasar de `from` a `to` días el icono sube de fase. Empezar una racha (fase 0 a 1) no cuenta: no hay fase anterior de la que transformarse. Normalmente `from = to - 1`; al recuperar la racha puede saltar varias fases.
+
 ## Animaciones de final
 
 Aprobadas el 2026-10-21 ([CLAUDE.md](../../CLAUDE.md), "Animaciones de final aprobadas"). Protagoniza el ajolote, con sonido propio. Las reglas de qué mostrar están en [outcome.ts](../../packages/game-core/src/outcome.ts); el dibujo y la animación, en [match-outcome.tsx](../../apps/web/src/features/game/match-outcome.tsx) (componente `MatchOutcome`).
@@ -181,6 +191,7 @@ Vitest, junto al código. `pnpm test` (o `pnpm --filter @trivia/game-core test`)
 - [outcome.test.ts](../../packages/game-core/src/outcome.test.ts): el resultado del servidor manda aunque los puntos digan otra cosa; el empate es legendario justo desde el umbral; `legendaryThreshold` da 35, 45 y 90 para 7, 9 y 18 preguntas; `localOutcome` (solitario nulo, victoria del primero, empates legendario o simple).
 - [progress.test.ts](../../packages/game-core/src/progress.test.ts): costes y umbrales de XP (50, 56, 64, 150; 0, 50, 106, 242, 771, 3 538, 153 031), subida justo en el umbral, coherencia de `levelProgress` con `xpForLevel` hasta el nivel 150 y títulos por tramos de 5 hasta el 50.
 - [stats.test.ts](../../packages/game-core/src/stats.test.ts): mejor y peor entre las de 10 o más respuestas; con menos de dos válidas no marca nada; los extremos empatados no se marcan (comparación por fracción).
+- [streak.test.ts](../../packages/game-core/src/streak.test.ts): fase 0 sin racha y cada fase justo en su umbral; sube de fase el día que la estrena, no dentro de una fase ni al empezar una racha, y puede saltar varias al recuperar.
 
 No hay tests de `DUEL`, `LIVE` ni `QUICK` contra la base de datos.
 

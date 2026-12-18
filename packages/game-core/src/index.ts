@@ -5,3 +5,4 @@ export * from "./outcome";
 export * from "./quick";
 export * from "./progress";
 export * from "./stats";
+export * from "./streak";

@@ -51,6 +51,10 @@ recovery: null o { number, days, match, saved }
 
 Rendimiento medido en local: 50 amigos con 30 días compartidos, unos 12 ms; el caso extremo de 200 amigos con un año entero compartido, unos 140 ms. `current_player_id()` y `daily_today()` van entre paréntesis o en `my_run` para que se calculen una vez: no se expanden en línea, y en una fila por día costaban casi 1 s en el caso extremo.
 
+## Reglas de cliente
+
+Las fases del icono, desde cuántos días se ve la racha compartida y el espejo de los 4 aciertos están en [`game-core/src/streak.ts`](../../packages/game-core/src/streak.ts) ([game-core.md](game-core.md)).
+
 ## Base de datos
 
 ### `streak_days`
