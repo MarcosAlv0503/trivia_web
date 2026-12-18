@@ -11,7 +11,7 @@ Postgres 17 de Supabase. Todo el esquema sale de las 28 migraciones de [`supabas
 | Funciones               | 83       | 40 RPC para el cliente, 5 solo para `service_role`, 31 internas y 7 de trigger. |
 | Triggers                | 11       | Límites de peticiones, XP, nombres de usuario, push y `updated_at`.             |
 | Políticas RLS           | 8        | Solo en las 5 tablas que el cliente lee o escribe directamente.                 |
-| Tareas de pg_cron       | 1        | `warn-duel-deadlines`, cada 15 min.                                             |
+| Tareas de pg_cron | 2 | `warn-duel-deadlines` y `send-daily-reminders`, cada 15 min. |
 | Tablas en Realtime      | 2        | `notifications` y `live_duels`.                                                 |
 | Extensiones del esquema | 2        | `pg_net` (push) y `pg_cron` (aviso de plazo).                                   |
 
@@ -36,7 +36,8 @@ Los secretos del push viven en el Vault de Supabase con los nombres `push_functi
 | `duels`, `duel_rounds`, `duel_plays`, `duel_nudges` | Duelo por turnos                                                         | [amigos-y-duelo.md](amigos-y-duelo.md)                         |
 | `live_duels`, `live_duel_questions`, `live_duel_answers`      | Duelo relámpago                                                          | [duelo-relampago.md](duelo-relampago.md)                       |
 | `notifications`                                               | Avisos in-app (purga perezosa de los de más de 24 h)                     | [avisos-pwa-y-push.md](avisos-pwa-y-push.md)                   |
-| `push_subscriptions`                                          | Dispositivos suscritos al push web                                       | [avisos-pwa-y-push.md](avisos-pwa-y-push.md)                   |
+| `push_subscriptions` | Dispositivos suscritos al push web |
+| `ajolote_notices` | Último aviso del ajolote de cada jugador (uno al día) | [avisos-pwa-y-push.md](avisos-pwa-y-push.md)                   |
 | `xp_events`                                                   | Ledger de XP: una fila por jugador y partida                             | [progresion-y-estadisticas.md](progresion-y-estadisticas.md)   |
 | `streak_days`                                                 | Días en que cada jugador terminó el reto (racha)                         | [racha.md](racha.md)                                           |
 | `rate_limits`                                                 | Contadores de los límites de peticiones                                  | Este documento                                                 |
@@ -300,6 +301,7 @@ Nunca se edita una migración ya subida: cualquier cambio va en una nueva. Si re
 | 31  | [`20261218003642_shared_streak`](../../supabase/migrations/20261218003642_shared_streak.sql) | Racha compartida con cada amigo en `list_friends`. |
 | 32  | [`20261218013313_notice_preferences`](../../supabase/migrations/20261218013313_notice_preferences.sql) | Tipos de aviso push que se pueden apagar (`profiles.muted_notices`) y envío común `push_to`. |
 | 33  | [`20261218013735_duel_nudges`](../../supabase/migrations/20261218013735_duel_nudges.sql) | Dar un toque al rival en el duelo por turnos (`nudge_duel`, `get_duel.nudgeIn`). |
+| 34  | [`20261218014300_ajolote_notices`](../../supabase/migrations/20261218014300_ajolote_notices.sql) | Avisos push del ajolote: reto disponible, racha en peligro y un amigo te ha superado (uno al día). |
 
 ## Trabajar con la base de datos
 
@@ -318,7 +320,7 @@ Para comprobar que producción coincide con el repo, compara `select version fro
 
 ## Tests (pgTAP)
 
-331 comprobaciones en [`supabase/tests`](../../supabase/tests). Se ejecutan con `pnpm db:test` y en el job `database` del CI, que levanta solo Postgres. Cada archivo trabaja dentro de una transacción que se deshace al final.
+342 comprobaciones en [`supabase/tests`](../../supabase/tests). Se ejecutan con `pnpm db:test` y en el job `database` del CI, que levanta solo Postgres. Cada archivo trabaja dentro de una transacción que se deshace al final.
 
 | Archivo                                                                               | Pruebas | Qué cubre                                                         |
 | ------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------- |
@@ -336,7 +338,7 @@ Para comprobar que producción coincide con el repo, compara `select version fro
 | [`retention_stats.test.sql`](../../supabase/tests/retention_stats.test.sql)            | 5       | Retención D1/D7                                                   |
 | [`streak.test.sql`](../../supabase/tests/streak.test.sql)                              | 15      | Racha diaria y compartida                                         |
 | [`streak_recovery.test.sql`](../../supabase/tests/streak_recovery.test.sql)            | 27      | Recuperar la racha con el reto de ayer                            |
-| [`notices.test.sql`](../../supabase/tests/notices.test.sql) | 16 | Tipos de aviso apagados, toques y avisos del ajolote |
+| [`notices.test.sql`](../../supabase/tests/notices.test.sql) | 27 | Tipos de aviso apagados, toques y avisos del ajolote |
 
 ## Detalles a tener en cuenta
 

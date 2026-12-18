@@ -14,7 +14,7 @@ export async function GET() {
     ),
   );
 
-  // Carga del aviso (supabase/functions/push): { kind, actorName, duelId, locale }.
+  // Carga del aviso (push_to): { kind, locale } y, según el tipo, actorName, duelId o days.
   const source = `
 const TEXTS = ${JSON.stringify(texts)};
 
@@ -24,16 +24,21 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : {};
   const t = TEXTS[data.locale] || TEXTS[${JSON.stringify(defaultLocale)}];
-  // Los textos de aviso solo usan el marcador {name}; los que tienen varios (con humor), uno al azar.
+  // Los que tienen varios textos (con humor), uno al azar. Marcadores: {name}, {days} y el plural de días.
   const pool = t[data.kind] || "";
   const text = Array.isArray(pool) ? pool[Math.floor(Math.random() * pool.length)] : pool;
-  const body = text.replace("{name}", data.actorName || "");
+  const days = data.days ?? 0;
+  const body = text
+    .replace(/\\{days, plural, one \\{([^}]*)\\} other \\{([^}]*)\\}\\}/g, (_, one, other) =>
+      (days === 1 ? one : other).replace("#", days))
+    .replace("{days}", days)
+    .replace("{name}", data.actorName || "");
   event.waitUntil(
     self.registration.showNotification(t.title, {
       body,
       icon: "/icon/192",
       tag: data.duelId || data.kind,
-      data: { url: data.duelId ? "/duel/" + data.duelId : "/" },
+      data: { url: data.duelId ? "/duel/" + data.duelId : data.kind === "friend_beat" ? "/daily" : "/" },
     }),
   );
 });

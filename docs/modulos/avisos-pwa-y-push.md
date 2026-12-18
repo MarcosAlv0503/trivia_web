@@ -20,6 +20,18 @@ Toda fila nace en `notify(...)`. El texto de cada uno está en `messages/*.json`
 
 No generan aviso: crear un duelo, que venza un plazo (`timeout`), eliminar a un amigo, rechazar una solicitud ni el resultado de un relámpago.
 
+### Avisos del ajolote
+
+Solo push (no son filas de `notifications` ni salen dentro de la web), como mucho uno al día por jugador entre los tres tipos (hora de España). Los avisos de duelo no cuentan para ese máximo.
+
+| `kind` | Cuándo | A quién | Al pulsarlo |
+| --- | --- | --- | --- |
+| `streak_danger` | Entre las 20:00 y las 22:59 (cron cada 15 min) | Contó ayer para la racha y hoy aún no. Lleva `days`: la racha en juego | `/` |
+| `daily_available` | Entre las 11:00 y las 19:59 (cron cada 15 min) | Sin racha (ayer no contó), hoy tampoco y con alguna pregunta servida en los últimos 7 días (`served_questions`) | `/` |
+| `friend_beat` | Al terminar alguien el reto de hoy (no uno recuperado), entre las 9:00 y las 21:59 | Cada amigo que ya lo terminó con menos puntos. Lleva `actorName` | `/daily` |
+
+Solo a quien tiene algún dispositivo suscrito y no ha apagado ese tipo (`streak`, `daily`, `friends`). Los textos son listas en `Notifications` (el service worker elige uno al azar) y admiten `{name}`, `{days}` y `{days, plural, one {…} other {…}}`.
+
 ### Avisos dentro de la web
 
 - Salen arriba, sobre cualquier pantalla, mientras haya sesión. Duran 6 s, como mucho 3 a la vez (si llega un cuarto, desaparece el más antiguo). La invitación `live_invite` dura lo que le quede de sus 30 s (`LIVE.inviteSeconds`).
@@ -56,6 +68,12 @@ flowchart LR
 3. [`NotificationToasts`](../../apps/web/src/features/notifications/notification-toasts.tsx) está en el layout raíz (solo con sesión) y escucha `INSERT` en el canal `notifications:<userId>` con el filtro `user_id=eq.<id>`. Por cada aviso: lo añade, programa su cierre, **reemite el evento de ventana `trivia:notification`** (`NOTIFICATION_EVENT`, con la fila en `detail`) y llama a `router.refresh()` para recargar los datos de servidor de la página actual (lista de duelos, solicitudes...).
 4. Quien necesite reaccionar escucha ese evento. Hoy solo lo hace `DuelGame`: si el aviso es de su duelo y está en el resumen, vuelve a cargar el duelo.
 5. `live_invite` se pinta distinto: Aceptar llama a `answer_live_invite` y navega a `/live/<id>`; Rechazar solo llama a la RPC.
+
+### Avisos del ajolote: cómo funciona
+
+- `ajolote_notices` guarda el último aviso de cada jugador (`player_id`, `day`, `kind`). `send_ajolote_notice(jugador, día, tipo, extra)` hace un upsert que solo cambia la fila si su día es anterior: si no ha cambiado nada (ya le llegó otro hoy) devuelve `false`; si sí, llama a `push_to` con `extra` y el tipo.
+- `send_daily_reminders(at default now())`: pg_cron (`send-daily-reminders`, `*/15 * * * *`) la llama sin argumento; elige el tipo por la hora de España de `at` y recorre a los suscritos que cumplen las condiciones. Devuelve cuántos avisos ha enviado.
+- `send_friend_beat(partida, at default now())`: la llama el trigger `quick_matches_friend_beat` (`daily_friend_beat`) al poner `finished_at` en una partida del reto; compara los puntos con los de cada amigo que ya terminó el de hoy. Devuelve cuántos ha enviado.
 
 ### Aviso de plazo
 
@@ -128,6 +146,10 @@ Avisos in-app ([friends_and_duels:28](../../supabase/migrations/20261016165743_f
 
 Índice `notifications_user_idx (user_id, created_at)`. Permisos: política `notifications: lectura de los propios` (`select`, `user_id = (select auth.uid())`) y `grant select` para `authenticated`; sin escritura. Publicada en `supabase_realtime` solo si la publicación existe ([L52](../../supabase/migrations/20261016165743_friends_and_duels.sql#L52); el CI, que solo arranca Postgres, no la tiene). El CHECK se ha ampliado dos veces (se borra y se recrea con la lista completa): nació con 4 tipos en `friends_and_duels`, `duel_deadline` se añadió en [push_notifications:10](../../supabase/migrations/20261018174952_push_notifications.sql#L10) `live_invite` en [live_duels:179](../../supabase/migrations/20261021141452_live_duels.sql#L179) y `duel_nudge` en [`duel_nudges`](../../supabase/migrations/20261218013735_duel_nudges.sql), la vigente.
 
+### `ajolote_notices`
+
+Último aviso del ajolote de cada jugador ([`ajolote_notices`](../../supabase/migrations/20261218014300_ajolote_notices.sql)): `player_id` (clave primaria, FK a `auth.users`, `on delete cascade`), `day` (`date`, día de España) y `kind` (CHECK: `daily_available`, `streak_danger` o `friend_beat`). Una fila por jugador como mucho, así que no crece. RLS sin políticas y `revoke all`.
+
 ### `push_subscriptions`
 
 Un dispositivo suscrito ([push_notifications:19](../../supabase/migrations/20261018174952_push_notifications.sql#L19)). Escriben `save_push_subscription`, `delete_push_subscription` y la Edge Function (borra las anuladas).
@@ -160,10 +182,13 @@ Sin `execute` para el cliente (`revoke ... from public, anon, authenticated`).
 | `notify` | `target uuid`, `notification_kind text`, `actor uuid`, `related_duel uuid default null` | nada | Borra los avisos de `target` con más de 1 día e inserta uno nuevo con el nombre de `actor`. La llaman `send_friend_request`, `respond_friend_request`, `answer_duel_question`, `surrender_duel`, `decline_duel`, `warn_duel_deadlines` e `invite_live_duel`. [friends_and_duels:60](../../supabase/migrations/20261016165743_friends_and_duels.sql#L60) |
 | `send_push` | ninguno (trigger) | `trigger` | Ver "Push", paso 1. Vigente en [`notice_preferences`](../../supabase/migrations/20261218013313_notice_preferences.sql). |
 | `push_to` | `target uuid`, `payload jsonb` | nada | Ver "Push", pasos 2 y 3. [`notice_preferences`](../../supabase/migrations/20261218013313_notice_preferences.sql) |
+| `send_ajolote_notice` | `player uuid`, `notice_day date`, `notice_kind text`, `extra jsonb default '{}'` | `boolean` | Ver "Avisos del ajolote: cómo funciona". [`ajolote_notices`](../../supabase/migrations/20261218014300_ajolote_notices.sql) |
+| `send_daily_reminders` | `at timestamptz default now()` | `integer` | Ídem (pg_cron). [`ajolote_notices`](../../supabase/migrations/20261218014300_ajolote_notices.sql) |
+| `send_friend_beat` | `m quick_matches`, `at timestamptz default now()` | `integer` | Ídem (trigger `quick_matches_friend_beat`). [`ajolote_notices`](../../supabase/migrations/20261218014300_ajolote_notices.sql) |
 | `warn_duel_deadlines` | ninguno | `integer` (avisos creados) | Ver "Aviso de plazo". [push_notifications:104](../../supabase/migrations/20261018174952_push_notifications.sql#L104) |
 
 - Trigger `notifications_send_push`: `after insert on notifications for each row when (new.kind in ('duel_turn', 'duel_deadline', 'duel_nudge'))`; vigente en [`duel_nudges`](../../supabase/migrations/20261218013735_duel_nudges.sql) (antes [L95](../../supabase/migrations/20261018174952_push_notifications.sql#L95)). Si añades un tipo con push, hay que recrearlo.
-- pg_cron: job `warn-duel-deadlines`, `*/15 * * * *`, `select public.warn_duel_deadlines()` ([L131](../../supabase/migrations/20261018174952_push_notifications.sql#L131)). Es la única tarea programada del proyecto.
+- pg_cron: jobs `warn-duel-deadlines` (`*/15 * * * *`, `select public.warn_duel_deadlines()`, [L131](../../supabase/migrations/20261018174952_push_notifications.sql#L131)) y `send-daily-reminders` (`*/15 * * * *`, `select public.send_daily_reminders()`, [`ajolote_notices`](../../supabase/migrations/20261218014300_ajolote_notices.sql)). Son las únicas tareas programadas del proyecto.
 - Extensiones: `pg_net` y `pg_cron` (esta con `schema pg_catalog`), creadas en la misma migración ([L6](../../supabase/migrations/20261018174952_push_notifications.sql#L6)).
 - Vault: la URL de la función y el secreto compartido, leídos de `vault.decrypted_secrets` por nombre (`push_function_url`, `push_webhook_secret`).
 
@@ -194,7 +219,7 @@ Sin `execute` para el cliente (`revoke ... from public, anon, authenticated`).
 
 - **pgTAP** [`push_notifications.test.sql`](../../supabase/tests/push_notifications.test.sql) (11 comprobaciones): alice se suscribe, solo se admiten endpoints `https://`, el cliente no lee `push_subscriptions`, un dispositivo pasa a la cuenta que lo registra, máximo 10 por cuenta conservando los más recientes, no se borra la suscripción de otra cuenta, `warn_duel_deadlines` avisa solo de los turnos que vencen en menos de 6 h, a quien le toca y con el nombre del rival, una sola vez por turno y otra en el turno siguiente.
 - **pgTAP** [`friends_duels.test.sql`](../../supabase/tests/friends_duels.test.sql) y [`live_duels.test.sql`](../../supabase/tests/live_duels.test.sql): el cliente no puede llamar a `notify`, cada uno ve solo sus avisos, y se crean `friend_request`, `friend_accepted`, `duel_turn` y `live_invite`.
-- **pgTAP** [`notices.test.sql`](../../supabase/tests/notices.test.sql): crea los secretos del Vault y mira la cola de `pg_net` (`net.http_request_queue`, que se envía al confirmar): tipos apagados (solo los conocidos), el turno de duelo no llega a quien apagó `duels` y la carga lleva tipo, nombre e idioma.
+- **pgTAP** [`notices.test.sql`](../../supabase/tests/notices.test.sql): crea los secretos del Vault y mira la cola de `pg_net` (`net.http_request_queue`, que se envía al confirmar): tipos apagados (solo los conocidos), el turno de duelo no llega a quien apagó `duels` y la carga lleva tipo, nombre e idioma; toques; avisos del ajolote (ventanas de hora, a quién va cada tipo, `days`, uno al día, tipos apagados y el amigo que te supera, no al que tiene más puntos).
 - Sin test: la Edge Function, el service worker, `PushToggle`, `NotificationToasts`, la purga de 24 h, que el job de cron esté programado y los avisos `duel_finished`.
 
 ## Detalles a tener en cuenta

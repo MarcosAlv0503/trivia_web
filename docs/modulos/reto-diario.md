@@ -4,6 +4,8 @@ Un reto por día con las mismas 7 preguntas para todos los jugadores: una por ca
 
 Las reglas aprobadas están en [CLAUDE.md](../../CLAUDE.md) ("Reto diario aprobado", 2026-10-21).
 
+Avisos push de "reto disponible" y "un amigo te ha superado": [avisos-pwa-y-push.md](avisos-pwa-y-push.md#avisos-del-ajolote).
+
 ## Reglas
 
 | Regla | Valor |

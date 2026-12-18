@@ -39,6 +39,25 @@ export type Database = {
         };
         Relationships: [];
       };
+      ajolote_notices: {
+        Row: {
+          day: string;
+          kind: string;
+          player_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          day: string;
+          kind: string;
+          player_id: string;
+        };
+        Update: {
+          day?: string;
+          kind?: string;
+          player_id?: string;
+        };
+        Relationships: [];
+      };
       avatars: {
         Row: {
           created_at: string;
@@ -1306,6 +1325,21 @@ export type Database = {
         Returns: undefined;
       };
       search_players: { Args: { query: string }; Returns: Json };
+      send_ajolote_notice: {
+        Args: { extra?: Json; notice_day: string; notice_kind: string; player: string };
+        Returns: boolean;
+      };
+      send_daily_reminders: { Args: { at?: string }; Returns: number };
+      send_friend_beat: {
+        Args: {
+          at?: string;
+          m: Omit<
+            Database["public"]["Tables"]["quick_matches"]["Row"],
+            Database["public"]["Tables"]["quick_matches"]["ComputedFields"]
+          >;
+        };
+        Returns: number;
+      };
       send_friend_request: { Args: { target: string }; Returns: string };
       serve_duel_question: { Args: { duel_id: string }; Returns: Json };
       serve_live_question: { Args: { duel_id: string }; Returns: Json };

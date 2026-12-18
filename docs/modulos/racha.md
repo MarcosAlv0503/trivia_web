@@ -2,6 +2,8 @@
 
 Días seguidos en que el jugador termina el [reto diario](reto-diario.md). Cada día que cuenta se guarda en `streak_days`; la racha actual y la mejor se calculan al vuelo. Vive en las migraciones [`streak_days`](../../supabase/migrations/20261218002334_streak_days.sql) y [`streak_recovery`](../../supabase/migrations/20261218003118_streak_recovery.sql); la racha compartida, en [`shared_streak`](../../supabase/migrations/20261218003642_shared_streak.sql). Las reglas aprobadas están en [CLAUDE.md](../../CLAUDE.md) ("Racha aprobada (2026-12-18)").
 
+Avisos push de "racha en peligro" (20:00, si contó ayer y hoy aún no): [avisos-pwa-y-push.md](avisos-pwa-y-push.md#avisos-del-ajolote).
+
 ## Reglas
 
 | Regla | Valor |

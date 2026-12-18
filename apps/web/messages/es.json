@@ -295,6 +295,27 @@
     }
   },
   "Notifications": {
+    "daily_available": [
+      "Reto nuevo en la laguna uwu. El ajolote ya ha calentado las branquias. ¿Y tú?",
+      "Siete preguntas. Un ajolote. Cero excusas. Atrévete >:)",
+      "Psst... el reto de hoy está recién salido del horno. Cuando quieras... (YA)",
+      "El ajolote se aburre tanto que está contando burbujas. Ven a jugar, porfi uwu",
+      "Hoy toca reto. El ajolote dice que no te atreves. El ajolote es así >:P"
+    ],
+    "streak_danger": [
+      "Tu racha de {days, plural, one {# día} other {# días}} está temblando como un flan. Sálvala antes de medianoche >;(",
+      "ALERTA BRANQUIAL: racha de {days, plural, one {# día} other {# días}} en peligro. Esto no es un simulacro",
+      "El ajolote lleva todo el día mirando el reloj por tu racha de {days, plural, one {# día} other {# días}}. Juega, porfa uwu",
+      "¿Vas a tirar {days, plural, one {# día} other {# días}} a la laguna? El ajolote no te lo perdonaría. Bueno, sí, pero lloraría",
+      "Tu racha de {days, plural, one {# día} other {# días}} te echa de menos :( Hazle caso antes de medianoche"
+    ],
+    "friend_beat": [
+      "{name} te ha superado hoy en el reto. ¿Y te vas a quedar ahí? >;(",
+      "gg wp, {name} te ha ganado hoy en el reto. El ajolote exige revancha mañana",
+      "{name} ha sacado más puntos que tú en el reto. F. El ajolote te abraza uwu",
+      "Última hora: {name} te ha adelantado en el reto. Mañana, venganza >:)",
+      "{name} está presumiendo de reto. El ajolote dice que no es para tanto (sí lo es) >:("
+    ],
     "friend_request": "{name} te ha enviado una solicitud de amistad",
     "friend_accepted": "{name} ha aceptado tu solicitud de amistad",
     "duel_turn": "¡Te toca en tu duelo contra {name}!",

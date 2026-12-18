@@ -295,6 +295,27 @@
     }
   },
   "Notifications": {
+    "daily_available": [
+      "New challenge in the lagoon uwu. The axolotl already warmed up its gills. You?",
+      "Seven questions. One axolotl. Zero excuses. Dare you >:)",
+      "Psst... today's challenge is fresh out of the oven. Whenever you're ready... (NOW)",
+      "The axolotl is so bored it's counting bubbles. Come play, pls uwu",
+      "Challenge day. The axolotl says you won't dare. That's just how it is >:P"
+    ],
+    "streak_danger": [
+      "Your {days}-day streak is shaking like jelly. Save it before midnight >;(",
+      "GILL ALERT: {days}-day streak in danger. This is not a drill",
+      "The axolotl has been watching the clock all day for your {days}-day streak. Play, pls uwu",
+      "Throwing {days, plural, one {# day} other {# days}} into the lagoon? The axolotl would never forgive you. Ok it would, but it'd cry",
+      "Your {days}-day streak misses you :( Show it some love before midnight"
+    ],
+    "friend_beat": [
+      "{name} beat you in today's challenge. Just gonna sit there? >;(",
+      "gg wp, {name} beat you today. The axolotl demands a rematch tomorrow",
+      "{name} scored more than you today. F. Axolotl hug uwu",
+      "Breaking news: {name} passed you in today's challenge. Revenge tomorrow >:)",
+      "{name} is bragging about the challenge. The axolotl says it's no big deal (it is) >:("
+    ],
     "friend_request": "{name} sent you a friend request",
     "friend_accepted": "{name} accepted your friend request",
     "duel_turn": "It’s your turn in your duel against {name}!",
