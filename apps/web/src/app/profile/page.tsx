@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { BackLink } from "@/components/back-link";
+import type { Daily } from "@/features/daily/types";
+import { StreakCount } from "@/features/streak/streak-count";
 import { DeleteAccount } from "@/features/profile/delete-account";
 import { ProfileForm } from "@/features/profile/profile-form";
 import { getActiveAvatarIds, getAuthContext, requireProfile } from "@/features/profile/queries";
@@ -14,12 +16,17 @@ import { PushToggle } from "@/features/pwa/push-toggle";
 export default async function ProfilePage() {
   const profile = await requireProfile();
   const { supabase, claims } = await getAuthContext();
-  const [t, avatarIds, { data: isAdmin }, { data: stats }] = await Promise.all([
-    getTranslations("Profile"),
-    getActiveAvatarIds(),
-    supabase.rpc("is_admin"),
-    supabase.rpc("category_stats"),
-  ]);
+  const [t, tStreak, avatarIds, { data: isAdmin }, { data: stats }, { data: daily }] =
+    await Promise.all([
+      getTranslations("Profile"),
+      getTranslations("Streak"),
+      getActiveAvatarIds(),
+      supabase.rpc("is_admin"),
+      supabase.rpc("category_stats"),
+      // La racha viene con el reto; sin reto (p. ej. sin preguntas suficientes) no se enseña.
+      supabase.rpc("get_daily"),
+    ]);
+  const streak = (daily as unknown as Daily | null)?.streak;
 
   return (
     <main className="flex min-h-dvh flex-col items-center gap-8 p-6">
@@ -29,6 +36,19 @@ export default async function ProfilePage() {
       </div>
       <div className="flex w-full max-w-md flex-col gap-4">
         <LevelCard xp={profile.xp} />
+        {streak && (
+          <section className="grid grid-cols-2 gap-3 rounded-card bg-surface p-4 sticker">
+            {[
+              [tStreak("current"), streak.current, streak.today],
+              [tStreak("best"), streak.best, streak.best > 0],
+            ].map(([label, days, lit]) => (
+              <div key={String(label)} className="flex flex-col items-center gap-1">
+                <span className="font-bold text-fg-muted">{label}</span>
+                <StreakCount days={Number(days)} today={Boolean(lit)} className="text-xl" />
+              </div>
+            ))}
+          </section>
+        )}
         {stats && <CategoryStats stats={stats as unknown as CategoryStat[]} />}
       </div>
       <ProfileForm

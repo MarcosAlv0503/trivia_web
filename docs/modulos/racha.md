@@ -59,7 +59,18 @@ Las fases del icono, desde cuántos días se ve la racha compartida y el espejo 
 
 - [`StreakIcon`](../../apps/web/src/components/streak-icon.tsx): icono de cada fase y su variante apagada ([sistema-visual.md](sistema-visual.md)).
 - [`StreakSticker`](../../apps/web/src/features/streak/streak-sticker.tsx): pegatina con la transformación de fase y los sonidos `streak` y `streakUp`.
+- [`StreakCount`](../../apps/web/src/features/streak/streak-count.tsx): icono y "N días" (con "Racha:" solo para lectores de pantalla). Apagado si hoy aún no cuenta o es 0 (gota gris y "0 días").
 - Muestrario en `/dev/ui` > "Racha: iconos y pegatina".
+
+| Dónde | Qué se ve |
+| --- | --- |
+| Portada, tarjeta del reto ([daily-card.tsx](../../apps/web/src/features/daily/daily-card.tsx)) | `StreakCount` en la cabecera. Si `recovery` y su partida no está terminada: bloque con la gota gris de la racha en juego, "¡Salva tu racha de N días!", "Ayer no jugaste. Juega hoy el reto de ayer (#N): con 4 aciertos o más, tu racha sigue. Es tu intento de esta semana." y "Salvar mi racha" (server action `startRecovery`, a `/daily/recover`) |
+| `/daily` al terminar el reto | Pegatina "¡Racha de N días!" a los 1,8 s, de `N - 1` a `N` (con transformación si sube de fase), una vez por dispositivo (`useOutcomeOnce("daily:<id>")`) |
+| `/daily/recover` ([page.tsx](../../apps/web/src/app/daily/recover/page.tsx)) | Sin terminar, `QuickGame` en modo `daily` (sin salida; al terminar refresca la página). Terminada, [RecoveryResults](../../apps/web/src/features/daily/recovery-results.tsx): "Reto diario #N" (el de ayer), ajolote de fiesta y "¡Racha salvada!" o agotado y "Racha rota" con "Necesitabas 4 aciertos. Empieza otra hoy.", cuadritos, aciertos y puntos, XP, y si se salvó la pegatina de la racha (de la racha salvada a la actual; una vez por dispositivo, `recovery:<id>`). Sin amigos ni compartir. Botón "Inicio" |
+| Perfil | "Racha actual" y "Mejor racha" ([perfil.md](perfil.md)) |
+| Amigos | Racha compartida junto al nombre desde 2 días: icono (apagado si hoy aún no contáis los dos) y número; "Racha compartida: N días" para lectores de pantalla y como `title` |
+
+Textos en el espacio `Streak` de `messages/{es,en}.json` (aprobados el 2026-12-18).
 
 ## Base de datos
 

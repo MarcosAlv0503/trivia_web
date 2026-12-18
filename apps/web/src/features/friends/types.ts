@@ -5,7 +5,8 @@ export type Player = { id: string; username: string; avatarId: string; xp: numbe
 /** Solo de los amigos; el resto sale siempre "offline". */
 export type Presence = "online" | "busy" | "offline";
 
-export type Friend = Player & { presence: Presence };
+/** Racha compartida: días seguidos en que contáis los dos y si hoy ya contáis. */
+export type Friend = Player & { presence: Presence; streak: { days: number; today: boolean } };
 
 export type FriendLists = { friends: Friend[]; incoming: Player[]; outgoing: Player[] };
 

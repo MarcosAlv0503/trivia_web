@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { DUEL, type Difficulty, type DuelRounds } from "@trivia/game-core";
+import { DUEL, STREAK, streakStage, type Difficulty, type DuelRounds } from "@trivia/game-core";
 import { buttonClassName } from "@/components/button";
 import { startDuel, type StartDuelError } from "@/features/duel/start-duel";
 import { DifficultyPicker, SegmentedPicker } from "@/features/game/difficulty-picker";
@@ -14,6 +14,7 @@ import { LiveChallenge } from "@/features/live/live-challenge";
 import { PresenceDot } from "@/features/live/presence-dot";
 import type { Friend, FriendLists, Player, SearchResult } from "./types";
 import { CloseIcon, LiveIcon } from "@/components/icons";
+import { StreakIcon } from "@/components/streak-icon";
 
 const SEARCH_DELAY_MS = 300;
 
@@ -196,6 +197,7 @@ function FriendRow({
 }) {
   const t = useTranslations("Friends");
   const tDuel = useTranslations("Duel");
+  const tStreak = useTranslations("Streak");
   const router = useRouter();
   const [supabase] = useState(createClient);
   const [mode, setMode] = useState<"idle" | "challenge" | "live" | "remove">("idle");
@@ -224,6 +226,20 @@ function FriendRow({
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate font-display text-lg font-bold">{player.username}</span>
             <LevelBadge xp={player.xp} />
+            {player.streak.days >= STREAK.sharedMinDays && (
+              <span
+                className="flex shrink-0 items-center font-display font-bold"
+                title={tStreak("shared", { days: player.streak.days })}
+              >
+                <StreakIcon
+                  stage={streakStage(player.streak.days) as 1}
+                  off={!player.streak.today}
+                  size={22}
+                />
+                <span aria-hidden="true">{player.streak.days}</span>
+                <span className="sr-only">{tStreak("shared", { days: player.streak.days })}</span>
+              </span>
+            )}
           </span>
           <PresenceDot presence={player.presence} />
         </div>

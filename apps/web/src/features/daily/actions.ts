@@ -11,3 +11,12 @@ export async function startDaily() {
   if (error) throw new Error(`start_daily_match: ${error.message}`);
   redirect("/daily");
 }
+
+/** Empieza (o retoma) la recuperación de la racha con el reto de ayer; se juega en /daily/recover. */
+export async function startRecovery() {
+  const { supabase, claims } = await getAuthContext();
+  if (!claims) redirect("/");
+  const { error } = await supabase.rpc("start_recovery_match");
+  if (error) throw new Error(`start_recovery_match: ${error.message}`);
+  redirect("/daily/recover");
+}

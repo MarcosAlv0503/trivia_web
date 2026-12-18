@@ -64,6 +64,21 @@
     "squareHit": "{category}: correct",
     "squareMiss": "{category}: wrong"
   },
+  "Streak": {
+    "label": "Streak",
+    "days": "{days, plural, one {# day} other {# days}}",
+    "sticker": "{days}-day streak!",
+    "current": "Current streak",
+    "best": "Best streak",
+    "shared": "Shared streak: {days, plural, one {# day} other {# days}}",
+    "recoverTitle": "Save your {days}-day streak!",
+    "recoverBody": "You missed yesterday. Play yesterday's challenge (#{number}) today: get {min} or more right and your streak lives on. It's your one try this week.",
+    "recoverButton": "Save my streak",
+    "saved": "Streak saved!",
+    "broken": "Streak broken",
+    "brokenSub": "You needed {min} correct answers. Start a new one today.",
+    "home": "Home"
+  },
   "Auth": {
     "signInWith": "Sign in with {provider}",
     "signOut": "Sign out",

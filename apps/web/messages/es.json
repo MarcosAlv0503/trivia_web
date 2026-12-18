@@ -64,6 +64,21 @@
     "squareHit": "{category}: acierto",
     "squareMiss": "{category}: fallo"
   },
+  "Streak": {
+    "label": "Racha",
+    "days": "{days, plural, one {# día} other {# días}}",
+    "sticker": "¡Racha de {days, plural, one {# día} other {# días}}!",
+    "current": "Racha actual",
+    "best": "Mejor racha",
+    "shared": "Racha compartida: {days, plural, one {# día} other {# días}}",
+    "recoverTitle": "¡Salva tu racha de {days, plural, one {# día} other {# días}}!",
+    "recoverBody": "Ayer no jugaste. Juega hoy el reto de ayer (#{number}): con {min} aciertos o más, tu racha sigue. Es tu intento de esta semana.",
+    "recoverButton": "Salvar mi racha",
+    "saved": "¡Racha salvada!",
+    "broken": "Racha rota",
+    "brokenSub": "Necesitabas {min} aciertos. Empieza otra hoy.",
+    "home": "Inicio"
+  },
   "Auth": {
     "signInWith": "Entrar con {provider}",
     "signOut": "Cerrar sesión",

@@ -51,7 +51,7 @@ Este módulo reúne lo que la web necesita para jugar contra otra persona sin co
 2. El buscador espera 300 ms tras la última tecla y llama a `search_players` (con menos de 3 letras no consulta). Según `relation`, cada resultado ofrece "Añadir" (`send_friend_request`), "Aceptar" (`respond_friend_request`), "Solicitud enviada" o "Amigo".
 3. Debajo salen las solicitudes recibidas (Aceptar o Rechazar), la lista de amigos y las solicitudes enviadas (Cancelar es `remove_friend`).
 4. Tras cada acción se repite la búsqueda activa y `router.refresh()` vuelve a ejecutar `list_friends`.
-5. Cada amigo (`FriendRow`) ofrece **Retar** (panel con dificultad y rondas), el rayo del [duelo relámpago](duelo-relampago.md) (solo si `presence` es `online`) y **Eliminar** (con confirmación: "Los duelos en curso se cancelarán").
+5. Junto al nombre de cada amigo, la racha compartida (icono y número; apagado si hoy aún no contáis los dos) a partir de `STREAK.sharedMinDays` (2) días ([racha.md](racha.md)). Cada amigo (`FriendRow`) ofrece **Retar** (panel con dificultad y rondas), el rayo del [duelo relámpago](duelo-relampago.md) (solo si `presence` es `online`) y **Eliminar** (con confirmación: "Los duelos en curso se cancelarán").
 6. En la portada, el enlace "Amigos" lleva una insignia con las solicitudes recibidas. Los avisos de solicitud llegan en vivo por `NotificationToasts` y refrescan la página.
 
 ### Presencia

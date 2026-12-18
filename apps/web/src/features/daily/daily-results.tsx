@@ -10,9 +10,13 @@ import { playSound } from "@/features/game/sfx";
 import { Avatar } from "@/features/profile/avatar";
 import { LevelBadge } from "@/features/progress/level-badge";
 import { XpGain } from "@/features/progress/xp-gain";
+import { StreakSticker } from "@/features/streak/streak-sticker";
 import { DailySquares } from "./daily-squares";
 import { ShareButton } from "./share-button";
 import type { Daily } from "./types";
+
+// La pegatina de la racha, después de la XP (que anima hasta 1,3 s si se sube de nivel).
+const STICKER_AT = 1.8;
 
 /** Pantalla del reto terminado: tus cuadritos, puntos y XP, tus amigos de hoy y compartir. */
 export function DailyResults({
@@ -24,13 +28,13 @@ export function DailyResults({
 }) {
   const t = useTranslations("Daily");
   const total = match.rounds.length;
-  // El sonido de final, solo la primera vez que se ve (al terminar), no cada vez que se vuelve a mirar.
-  const { showing, dismiss } = useOutcomeOnce(`daily:${match.id}`);
+  const tStreak = useTranslations("Streak");
+  // El sonido de final y la pegatina de la racha, solo la primera vez que se ve (al terminar), no cada vez que se
+  // vuelve a mirar.
+  const { showing } = useOutcomeOnce(`daily:${match.id}`);
   useEffect(() => {
-    if (!showing) return;
-    playSound("win");
-    dismiss();
-  }, [showing, dismiss]);
+    if (showing) playSound("win");
+  }, [showing]);
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 p-4 sm:p-6">
@@ -58,6 +62,14 @@ export function DailyResults({
           </p>
         )}
         {match.xp && <XpGain {...match.xp} />}
+        {showing && (
+          <StreakSticker
+            days={daily.streak.current}
+            from={daily.streak.current - 1}
+            label={tStreak("sticker", { days: daily.streak.current })}
+            delay={STICKER_AT}
+          />
+        )}
       </div>
 
       <section className="flex flex-col gap-2">

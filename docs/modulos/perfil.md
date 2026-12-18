@@ -69,6 +69,7 @@ Cómo se usan en la partida: [modo-rapido.md](modo-rapido.md).
 | --- | --- | --- |
 | Volver y título | `BackLink` a `/` | Este |
 | `LevelCard` | Nivel, título y barra de XP (`profiles.xp`) | [progresion-y-estadisticas.md](progresion-y-estadisticas.md) |
+| Racha | "Racha actual" (icono apagado si hoy aún no cuenta) y "Mejor racha" con `StreakCount`, de `get_daily().streak`; sin reto, no sale | [racha.md](racha.md) |
 | `CategoryStats` | Respondidas y % por categoría (RPC `category_stats`) | [progresion-y-estadisticas.md](progresion-y-estadisticas.md) |
 | `ProfileForm` (edición) | Nombre, avatar e idioma | Este |
 | `DevicePreferences` | Tamaño de texto, sonido, vibración y tiempo ampliado de este dispositivo | [sistema-visual.md](sistema-visual.md) |

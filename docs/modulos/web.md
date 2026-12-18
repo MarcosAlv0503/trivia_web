@@ -18,6 +18,7 @@ Las páginas son Server Components asíncronos y casi todas empiezan con `requir
 | `/play/quick` | [app/play/quick/page.tsx](../../apps/web/src/app/play/quick/page.tsx) | Preparar una partida rápida: jugadores locales (invitados recientes) y dificultad. | `game/quick` | lectura de `guests` y `avatars`; acción `startQuickMatch` (`remember_guest`, `start_quick_match`) |
 | `/play/quick/[matchId]` | [app/play/quick/[matchId]/page.tsx](../../apps/web/src/app/play/quick/[matchId]/page.tsx) | La partida (`QuickGame`) y sus resultados. | `game/quick` | `get_quick_match`, `serve_quick_question`, `answer_quick_question`, `report_quick_question` |
 | `/daily` | [app/daily/page.tsx](../../apps/web/src/app/daily/page.tsx) | El reto de hoy: si no está terminado, `QuickGame` en modo `daily`; si lo está, `DailyResults`. Sin reto, redirige a `/`. | `daily` | `get_daily` |
+| `/daily/recover` | [app/daily/recover/page.tsx](../../apps/web/src/app/daily/recover/page.tsx) | Recuperar la racha con el reto de ayer: si no está terminada, `QuickGame` en modo `daily`; si lo está, `RecoveryResults`. Sin recuperación empezada hoy, redirige a `/`. | `daily` | `get_daily` |
 | `/daily/image` | [app/daily/image/route.tsx](../../apps/web/src/app/daily/image/route.tsx) | Route handler: PNG de 1080x1080 con el resultado propio (404 si no ha terminado). | `daily` | `get_daily` |
 | `/duel/[duelId]` | [app/duel/[duelId]/page.tsx](../../apps/web/src/app/duel/[duelId]/page.tsx) | Duelo por turnos (`DuelGame`). | `duel` | `get_duel`, `serve_duel_question`, `spin_duel_round`, `answer_duel_question`, `report_duel_question`, `surrender_duel`, `decline_duel`, `start_duel` (revancha) |
 | `/live` | [app/live/page.tsx](../../apps/web/src/app/live/page.tsx) | Amigos conectados (los `offline` se filtran en la página) para retar en vivo. | `live` | `list_friends`; `invite_live_duel` |
@@ -45,6 +46,7 @@ Las usan formularios que necesitan cookies o `redirect`. Todas vuelven a validar
 | `deleteAccount()` | ídem | RPC `delete_own_account`, cierra la sesión local y redirige a `/`. |
 | `startQuickMatch(prev, formData)` | [game/quick/actions.ts](../../apps/web/src/features/game/quick/actions.ts) | Valida dificultad e invitados (máximo `QUICK.maxPlayers - 1`, nombres de hasta 20 caracteres y sin repetir), guarda cada invitado con `remember_guest`, crea la partida con `start_quick_match` y redirige a `/play/quick/<id>`. Errores: `notEnoughQuestions`, `nameTaken`, `generic`. También hace de revancha. |
 | `startDaily()` | [daily/actions.ts](../../apps/web/src/features/daily/actions.ts) | RPC `start_daily_match` y redirige a `/daily`; lanza un error si la RPC falla. |
+| `startRecovery()` | [daily/actions.ts](../../apps/web/src/features/daily/actions.ts) | RPC `start_recovery_match` y redirige a `/daily/recover`; lanza un error si la RPC falla. |
 
 ## Sesión, proxy y protección de rutas
 
