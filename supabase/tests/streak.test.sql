@@ -1,6 +1,6 @@
 -- Racha diaria. Se ejecuta con `pnpm db:test`; todo se deshace al final.
 begin;
-select plan(11);
+select plan(15);
 
 -- Historial: todo reto terminado antes de esta migración cuenta (lo rellena la migración; después, el trigger).
 select is(
@@ -68,6 +68,34 @@ select is(public.streak_current('00000000-0000-0000-0000-00000000000a'), 0, 'sin
 select pg_temp.alice_days(array[-40, -39, -38, -37, -36, -2, -1]);
 select is(public.streak_best('00000000-0000-0000-0000-00000000000a'), 5, 'mejor racha: la isla más larga');
 select is(public.streak_best('00000000-0000-0000-0000-00000000000b'), 0, 'sin días, mejor racha 0');
+
+-- Racha compartida -----------------------------------------------------------------------------------
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000c', 'carol@test.local');
+insert into public.profiles (id, username, avatar_id, locale, terms_version)
+values ('00000000-0000-0000-0000-00000000000c', 'carol', 'axolotl-gold', 'es', 1);
+insert into public.friendships (requester_id, addressee_id, status) values
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b', 'accepted'),
+  ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000a', 'pending');
+select pg_temp.alice_days(array[-6, -4, -3, -2, -1, 0]);
+insert into public.streak_days (player_id, day)
+select '00000000-0000-0000-0000-00000000000b', public.daily_today() + o from unnest(array[-6, -5, -3, -2, -1, 0]) as o;
+set local role authenticated;
+select is(public.list_friends() #> '{friends,0,streak}', '{"days": 4, "today": true}'::jsonb,
+  'compartida: días seguidos que cuentan para los dos, hasta hoy');
+reset role;
+delete from public.streak_days where player_id = '00000000-0000-0000-0000-00000000000b' and day = public.daily_today();
+set local role authenticated;
+select is(public.list_friends() #> '{friends,0,streak}', '{"days": 3, "today": false}'::jsonb,
+  'si hoy aún falta uno, la compartida sigue viva hasta las 00:00');
+select is(public.list_friends() #> '{incoming,0,streak}', 'null'::jsonb, 'las solicitudes no tienen racha');
+reset role;
+select pg_temp.alice_days(array[-1, 0]);
+insert into public.streak_days (player_id, day)
+select '00000000-0000-0000-0000-00000000000b', public.daily_today() + o from unnest(array[-4, 0]) as o;
+set local role authenticated;
+select is(public.list_friends() #> '{friends,0,streak}', '{"days": 2, "today": true}'::jsonb,
+  'la compartida no pasa de la racha propia aunque el amigo lleve más');
+reset role;
 
 -- Permisos -------------------------------------------------------------------------------------------
 set local role authenticated;

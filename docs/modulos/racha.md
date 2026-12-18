@@ -1,6 +1,6 @@
 # Racha diaria
 
-Días seguidos en que el jugador termina el [reto diario](reto-diario.md). Cada día que cuenta se guarda en `streak_days`; la racha actual y la mejor se calculan al vuelo. Vive en las migraciones [`streak_days`](../../supabase/migrations/20261218002334_streak_days.sql) y [`streak_recovery`](../../supabase/migrations/20261218003118_streak_recovery.sql). Las reglas aprobadas están en [CLAUDE.md](../../CLAUDE.md) ("Racha aprobada (2026-12-18)").
+Días seguidos en que el jugador termina el [reto diario](reto-diario.md). Cada día que cuenta se guarda en `streak_days`; la racha actual y la mejor se calculan al vuelo. Vive en las migraciones [`streak_days`](../../supabase/migrations/20261218002334_streak_days.sql) y [`streak_recovery`](../../supabase/migrations/20261218003118_streak_recovery.sql); la racha compartida, en [`shared_streak`](../../supabase/migrations/20261218003642_shared_streak.sql). Las reglas aprobadas están en [CLAUDE.md](../../CLAUDE.md) ("Racha aprobada (2026-12-18)").
 
 ## Reglas
 
@@ -14,6 +14,7 @@ Días seguidos en que el jugador termina el [reto diario](reto-diario.md). Cada 
 | Recuperación | Si ayer no contó (solo un día) y anteayer sí, hoy hasta las 00:00 se puede jugar el reto de ayer. Con 4 aciertos o más, ayer cuenta; con menos, no (la racha se rompe). Una vez cada 7 días, salga bien o mal: no se ofrece si hubo otro intento en los 6 días anteriores ni si ya se ha intentado hoy |
 | Recuperación y el reto de hoy | Son independientes: para seguir sumando también hay que hacer el de hoy. Se puede recuperar antes o después de jugar el de hoy |
 | Recuperación sin salida | Como el reto: si se deja a medias, al volver se cierra con lo que lleve (la pregunta en pantalla cuenta como fallada) y el intento queda gastado |
+| Racha compartida | Automática con cada amigo aceptado: días seguidos en que cuentan los dos (también los recuperados), hasta hoy o, si hoy aún falta alguno, ayer. La lista de amigos la enseña a partir de 2 días |
 | Lo que da la recuperación | XP como el reto y cuenta en las estadísticas. No sale en "Tus amigos hoy" ni en el "Mejor que el X %", que solo miran el reto de hoy |
 
 ## Recuperación
@@ -39,6 +40,16 @@ recovery: null o { number, days, match, saved }
 ```
 
 - `recovery` sale si hoy se ofrece o si ya se ha intentado hoy. `number` es el del reto de ayer; `days`, la racha que se salva (la que acaba anteayer); `match`, `null` sin empezar o la partida (`score`, `correct`, `rounds`, `id`, `finished`, `xp`, como `match` del reto pero sin `betterThan`); `saved`, `null` hasta terminarla y después si ayer cuenta.
+
+## Racha compartida
+
+`list_friends` ([vigente](../../supabase/migrations/20261218003642_shared_streak.sql)) añade a cada amigo aceptado `streak: { days, today }` (`today` = si hoy ya cuentan los dos); en las solicitudes es `null`. La calcula para todos los amigos en una sola consulta:
+
+1. Mi racha actual, una vez (`my_run`): del día `since` al `last` (hoy, o ayer si hoy aún no cuento).
+2. La compartida nunca es más larga que la mía, y dentro de ese tramo todos los días cuentan para mí: los días compartidos con cada amigo son sus días entre `since` y `last` (un recorrido por rango de la clave primaria por amigo).
+3. En los días de cada amigo, de más reciente a más antiguo, el n-ésimo es de la racha si es `primero - (n - 1)`; si el primero es anterior a ayer, no hay racha.
+
+Rendimiento medido en local: 50 amigos con 30 días compartidos, unos 12 ms; el caso extremo de 200 amigos con un año entero compartido, unos 140 ms. `current_player_id()` y `daily_today()` van entre paréntesis o en `my_run` para que se calculen una vez: no se expanden en línea, y en una fila por día costaban casi 1 s en el caso extremo.
 
 ## Base de datos
 
@@ -72,7 +83,7 @@ Todas con `search_path = ''` y, salvo `start_recovery_match`, sin `execute` para
 
 ## Tests
 
-- pgTAP [streak.test.sql](../../supabase/tests/streak.test.sql) (`pnpm db:test`, 11 comprobaciones): todo reto terminado tiene su día (el relleno; en una BD vacía, como la del CI, no hay nada que comprobar); el reto cerrado al salir cuenta y una rápida no; días seguidos hasta hoy; hoy pendiente (la de ayer sigue viva); un hueco corta la racha; sin hoy ni ayer es 0; la mejor racha es la isla más larga y 0 sin días; el cliente no lee `streak_days` ni llama a `streak_current`.
+- pgTAP [streak.test.sql](../../supabase/tests/streak.test.sql) (`pnpm db:test`, 15 comprobaciones): todo reto terminado tiene su día (el relleno; en una BD vacía, como la del CI, no hay nada que comprobar); el reto cerrado al salir cuenta y una rápida no; días seguidos hasta hoy; hoy pendiente (la de ayer sigue viva); un hueco corta la racha; sin hoy ni ayer es 0; la mejor racha es la isla más larga y 0 sin días; racha compartida (días seguidos de los dos hasta hoy; si hoy falta uno sigue viva hasta las 00:00; no pasa de la racha propia; las solicitudes no tienen); el cliente no lee `streak_days` ni llama a `streak_current`.
 
 - pgTAP [streak_recovery.test.sql](../../supabase/tests/streak_recovery.test.sql) (27): se ofrece solo si ayer no cuenta y anteayer sí, y no si hubo un intento hace 6 días (sí a los 7); sin oferta no se puede empezar; si nadie jugó ayer, el reto de ayer se crea con su número; empezar dos veces retoma la misma; con 4 aciertos ayer cuenta y la racha sigue, con 3 se rompe, y en los dos casos da XP y sigue saliendo en `get_daily` con su resultado; la recuperación de un amigo no sale en "Tus amigos hoy" ni cuenta en el "Mejor que el X %"; salir a mitad la cierra como intento fallido (sin nada servido, no); el reto de ayer empezado se sigue como recuperación (lo respondido se queda, la que quedó en pantalla cuenta como fallada y lo servido ayer no la cierra); la recuperación de ayer no sigue hoy.
 

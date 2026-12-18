@@ -238,7 +238,7 @@ grep -l "function public.answer_quick_question" supabase/migrations/*.sql | tail
 | `list_duels` (3), `search_players` (3)                                                           | `friends_and_duels`            | `xp_and_levels`                     |
 | `get_quick_match` (4)                                                                            | `quick_matches`                | `answer_marks`                      |
 | `answer_live_question`, `live_player_summary`                                                    | `live_duels`                   | `answer_marks`                      |
-| `list_friends` (3)                                                                               | `friends_and_duels`            | `live_duels`                        |
+| `list_friends` (4)                                                                               | `friends_and_duels`            | `shared_streak`                     |
 | `serve_quick_question` (6)                                                                       | `quick_matches`                | `streak_recovery`                   |
 | `serve_live_question`                                                                            | `live_duels`                   | `leaving_counts_as_failed`          |
 | `start_quick_match` (5; desde la 5, con `extended_time`)                                         | `quick_matches`                | `quick_extended_time`               |
@@ -294,6 +294,7 @@ Nunca se edita una migración ya subida: cualquier cambio va en una nueva. Si re
 | 28  | [`20261217174337_answer_marks`](../../supabase/migrations/20261217174337_answer_marks.sql) | Cajas de resultado de cada pregunta junto a los puntos (rápida, duelo y relámpago). |
 | 29  | [`20261218002334_streak_days`](../../supabase/migrations/20261218002334_streak_days.sql) | Racha diaria: días que cuentan (con el historial) y cálculo de la racha actual y la mejor. |
 | 30  | [`20261218003118_streak_recovery`](../../supabase/migrations/20261218003118_streak_recovery.sql) | Recuperar la racha con el reto de ayer; `get_daily` con la racha y la recuperación. |
+| 31  | [`20261218003642_shared_streak`](../../supabase/migrations/20261218003642_shared_streak.sql) | Racha compartida con cada amigo en `list_friends`. |
 
 ## Trabajar con la base de datos
 
@@ -328,7 +329,7 @@ Para comprobar que producción coincide con el repo, compara `select version fro
 | [`daily_challenge.test.sql`](../../supabase/tests/daily_challenge.test.sql)            | 17      | Reto diario                                                       |
 | [`push_notifications.test.sql`](../../supabase/tests/push_notifications.test.sql)      | 11      | Suscripciones push y aviso de plazo                               |
 | [`retention_stats.test.sql`](../../supabase/tests/retention_stats.test.sql)            | 5       | Retención D1/D7                                                   |
-| [`streak.test.sql`](../../supabase/tests/streak.test.sql)                              | 11      | Racha diaria                                                      |
+| [`streak.test.sql`](../../supabase/tests/streak.test.sql)                              | 15      | Racha diaria y compartida                                         |
 | [`streak_recovery.test.sql`](../../supabase/tests/streak_recovery.test.sql)            | 27      | Recuperar la racha con el reto de ayer                            |
 
 ## Detalles a tener en cuenta
