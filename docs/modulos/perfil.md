@@ -12,6 +12,7 @@ El perfil es lo que las demás personas ven de una cuenta (nombre de usuario, av
 | Avatar | Uno de los 12 del catálogo activo (`avatars`). En el onboarding viene marcado el primero. |
 | Idioma | `es` o `en`; por defecto el de la interfaz en ese momento. Decide el idioma de las preguntas, de los avisos push y de los nombres de categoría de las estadísticas. |
 | "Mostrar cuando estoy en línea" | `show_online`, activado por defecto. Su efecto está en [amigos-y-duelo.md](amigos-y-duelo.md). |
+| Tipos de aviso | `muted_notices`: los tipos de aviso push apagados (por cuenta; vacío por defecto). Su efecto está en [avisos-pwa-y-push.md](avisos-pwa-y-push.md). |
 | Preferencias del dispositivo | Tamaño de texto, sonido, vibración y tiempo ampliado (30 s en la rápida): no son del perfil, viven en el navegador ([sistema-visual.md](sistema-visual.md)). |
 | Invitados | Nombre de 1 a 20 caracteres (admite tildes y ñ), único por anfitrión sin distinguir mayúsculas; avatar del catálogo. Hasta 5 por partida; se recuerdan los 10 usados más recientemente. |
 | Borrado de cuenta | Inmediato e irreversible, tras una confirmación. Borra en cascada todo lo de la cuenta (inventario en [legal-y-privacidad.md](legal-y-privacidad.md)). |
@@ -73,7 +74,7 @@ Cómo se usan en la partida: [modo-rapido.md](modo-rapido.md).
 | `CategoryStats` | Respondidas y % por categoría (RPC `category_stats`) | [progresion-y-estadisticas.md](progresion-y-estadisticas.md) |
 | `ProfileForm` (edición) | Nombre, avatar e idioma | Este |
 | `DevicePreferences` | Tamaño de texto, sonido, vibración y tiempo ampliado de este dispositivo | [sistema-visual.md](sistema-visual.md) |
-| `PushToggle` | Avisos push de este dispositivo | [avisos-pwa-y-push.md](avisos-pwa-y-push.md) |
+| `PushToggle` | Avisos push de este dispositivo y, activados, un interruptor por tipo (`NoticeTypes`, actualiza `profiles.muted_notices`) | [avisos-pwa-y-push.md](avisos-pwa-y-push.md) |
 | `OnlineToggle` | Interruptor `show_online` (actualiza `profiles` desde el navegador) | [amigos-y-duelo.md](amigos-y-duelo.md) |
 | `DeleteAccount` | Borrado de cuenta | Este |
 | `LegalLinks` | Términos y privacidad | [legal-y-privacidad.md](legal-y-privacidad.md) |
@@ -85,7 +86,7 @@ El cierre de sesión no está aquí sino en la portada ([auth-y-onboarding.md](a
 
 ### `profiles`
 
-Una fila por cuenta con el onboarding completado. Definida en [`profiles.sql`](../../supabase/migrations/20261015231640_profiles.sql#L38-L46); `terms_version` y `terms_accepted_at` los añade [`legal_acceptance`](../../supabase/migrations/20261019180736_legal_acceptance.sql#L3-L12), `xp` [`xp_and_levels`](../../supabase/migrations/20261020233725_xp_and_levels.sql#L8) y `show_online` [`live_duels`](../../supabase/migrations/20261021141452_live_duels.sql#L22-L23). Coincide con [`database.types.ts`](../../apps/web/src/lib/supabase/database.types.ts#L544).
+Una fila por cuenta con el onboarding completado. Definida en [`profiles.sql`](../../supabase/migrations/20261015231640_profiles.sql#L38-L46); `terms_version` y `terms_accepted_at` los añade [`legal_acceptance`](../../supabase/migrations/20261019180736_legal_acceptance.sql#L3-L12), `xp` [`xp_and_levels`](../../supabase/migrations/20261020233725_xp_and_levels.sql#L8) , `show_online` [`live_duels`](../../supabase/migrations/20261021141452_live_duels.sql#L22-L23) y `muted_notices` [`notice_preferences`](../../supabase/migrations/20261218013313_notice_preferences.sql). Coincide con [`database.types.ts`](../../apps/web/src/lib/supabase/database.types.ts#L544).
 
 | Columna | Tipo | Notas |
 | --- | --- | --- |
@@ -99,10 +100,11 @@ Una fila por cuenta con el onboarding completado. Definida en [`profiles.sql`](.
 | `terms_accepted_at` | `timestamptz not null default now()` | La pone la BD: sin permiso de `insert` ni de `update`. |
 | `xp` | `integer not null default 0` | CHECK `>= 0`. No editable por el cliente: la suman las funciones de fin de partida ([progresion-y-estadisticas.md](progresion-y-estadisticas.md)). |
 | `show_online` | `boolean not null default true` | El cliente puede actualizarla, pero no fijarla al crear (toma el valor por defecto). |
+| `muted_notices` | `text[] not null default '{}'` | Tipos de aviso push apagados; CHECK `muted_notices_check`: solo `duels`, `nudges`, `daily`, `streak` y `friends`. Editable como `show_online`. |
 
-- **Permisos** (patrón en [base-de-datos.md](base-de-datos.md#cómo-está-montada-la-seguridad)): `revoke all` a `anon` y `authenticated`; después `grant select` (toda la tabla), `grant insert (id, username, avatar_id, locale, terms_version)` y `grant update (username, avatar_id, locale, show_online)`. No hay permiso de `delete`: la fila solo desaparece por cascada al borrar la cuenta.
+- **Permisos** (patrón en [base-de-datos.md](base-de-datos.md#cómo-está-montada-la-seguridad)): `revoke all` a `anon` y `authenticated`; después `grant select` (toda la tabla), `grant insert (id, username, avatar_id, locale, terms_version)` y `grant update (username, avatar_id, locale, show_online, muted_notices)`. No hay permiso de `delete`: la fila solo desaparece por cascada al borrar la cuenta.
 - **RLS**: tres políticas, todas `id = auth.uid()`: lectura, creación y edición de la fila propia. Una cuenta no puede leer el perfil de otra; lo que ven los demás sale de RPC `security definer` (`search_players`, `list_friends`, `list_duels`...).
-- **Quién escribe**: la web con el cliente de la cuenta (`saveProfile` crea y edita; `OnlineToggle` cambia `show_online`) y funciones internas (`xp`). Ningún RPC propio crea perfiles.
+- **Quién escribe**: la web con el cliente de la cuenta (`saveProfile` crea y edita; `OnlineToggle` cambia `show_online` y `NoticeTypes`, `muted_notices`) y funciones internas (`xp`). Ningún RPC propio crea perfiles.
 - **Triggers**: `profiles_set_updated_at` (before update), `profiles_check_avatar_is_active` (before insert o update de `avatar_id`) y `profiles_check_username` (before insert o update de `username`).
 - **Realtime y pg_cron**: no aplican.
 
@@ -159,7 +161,7 @@ Versiones vigentes: `is_username_available`, en [`username_moderation_and_rate_l
 ## Código
 
 - [`features/profile/actions.ts`](../../apps/web/src/features/profile/actions.ts): `saveProfile`, `deleteAccount` y el tipo `FormState`.
-- [`features/profile/queries.ts`](../../apps/web/src/features/profile/queries.ts): `getAuthContext`, `getOwnProfile` (campos `username, avatar_id, locale, xp, show_online`), `requireProfile`, `getActiveAvatarIds` y `suggestUsername`.
+- [`features/profile/queries.ts`](../../apps/web/src/features/profile/queries.ts): `getAuthContext`, `getOwnProfile` (campos `username, avatar_id, locale, xp, show_online, muted_notices`), `requireProfile`, `getActiveAvatarIds` y `suggestUsername`.
 - [`features/profile/username.ts`](../../apps/web/src/features/profile/username.ts): `USERNAME_PATTERN` (debe coincidir con el CHECK de la BD), `isValidUsername`, `usernameBaseFromMetadata` y `randomUsername`.
 - [`features/profile/profile-form.tsx`](../../apps/web/src/features/profile/profile-form.tsx): formulario de creación y edición.
 - [`features/profile/avatar-picker.tsx`](../../apps/web/src/features/profile/avatar-picker.tsx) y [`avatar.tsx`](../../apps/web/src/features/profile/avatar.tsx): selector y dibujo de los avatares.

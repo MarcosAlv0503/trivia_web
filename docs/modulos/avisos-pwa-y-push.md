@@ -29,6 +29,7 @@ No generan aviso: crear un duelo, que venza un plazo (`timeout`), eliminar a un 
 ### Push
 
 - Solo `duel_turn` y `duel_deadline` (te toca; tu turno vence en menos de 6 h). Los demás avisos son solo in-app.
+- Cada tipo se puede apagar en el perfil, por cuenta (`profiles.muted_notices`, vacío por defecto): `duels` (turno y plazo), `nudges` (toques), `daily` (reto disponible), `streak` (racha en peligro) y `friends` (un amigo te ha superado en el reto). Apagar `duels` quita el push, no el aviso dentro de la web.
 - Es opt-in y por dispositivo: se activa en el perfil, pide permiso al navegador y guarda la suscripción de ese dispositivo. Máximo 10 dispositivos por cuenta (se conservan los más recientes).
 - Al cerrar sesión, el dispositivo se da de baja. Un navegador compartido pasa a la cuenta que lo vuelve a registrar.
 - El texto sale en el idioma del perfil (`locale` va en la carga) y lo compone el service worker. Un aviso nuevo del mismo duelo sustituye al anterior (misma `tag`). Caducidad del mensaje: 24 h (`TTL`).
@@ -61,10 +62,10 @@ flowchart LR
 
 ### Push
 
-1. El `INSERT` en `notifications` dispara `notifications_send_push` solo si el `kind` es `duel_turn` o `duel_deadline`.
-2. `send_push()` lee del Vault la URL de la función y el secreto compartido. Si falta alguno, o el destinatario no tiene suscripciones, termina sin hacer nada.
-3. Si no, `net.http_post` (`pg_net`, asíncrono: se envía tras confirmar la transacción) llama a la Edge Function con `Authorization: Bearer <secreto>` y el cuerpo `{userId, kind, actorName, duelId, locale}`.
-4. La función [`push`](../../supabase/functions/push/index.ts) comprueba el secreto (si no, 401), lee con la clave de servicio las suscripciones del usuario y envía a cada una con `web-push` (VAPID, `TTL` de 24 h) la carga `{kind, actorName, duelId, locale}`. Las suscripciones que responden 404 o 410 (permiso retirado, app desinstalada) se borran. Devuelve `{sent, removed}`. No reintenta.
+1. El `INSERT` en `notifications` dispara `notifications_send_push` solo si el `kind` es `duel_turn` o `duel_deadline`. `send_push()` sale sin hacer nada si el destinatario tiene `duels` en `muted_notices`; si no, llama a `push_to(destinatario, {kind, actorName, duelId})`.
+2. `push_to(target, payload)` lee del Vault la URL de la función y el secreto compartido. Si falta alguno, o el destinatario no tiene suscripciones, termina sin hacer nada.
+3. Si no, `net.http_post` (`pg_net`, asíncrono: se envía tras confirmar la transacción) llama a la Edge Function con `Authorization: Bearer <secreto>` y el cuerpo `payload` más `userId` y `locale` (el idioma del perfil).
+4. La función [`push`](../../supabase/functions/push/index.ts) comprueba el secreto (si no, 401), lee con la clave de servicio las suscripciones del usuario y envía a cada una con `web-push` (VAPID, `TTL` de 24 h) el cuerpo recibido sin `userId`. Las suscripciones que responden 404 o 410 (permiso retirado, app desinstalada) se borran. Devuelve `{sent, removed}`. No reintenta.
 5. El servicio push del navegador entrega el mensaje al service worker, que muestra la notificación.
 
 ### PWA y service worker
@@ -82,7 +83,7 @@ flowchart LR
 
 ### Activar los avisos push
 
-[`PushToggle`](../../apps/web/src/features/pwa/push-toggle.tsx) (en el perfil) no muestra nada si falta `NEXT_PUBLIC_VAPID_PUBLIC_KEY` o mientras comprueba. Estados:
+[`PushToggle`](../../apps/web/src/features/pwa/push-toggle.tsx) (en el perfil) muestra, en el estado `on`, [`NoticeTypes`](../../apps/web/src/features/pwa/notice-types.tsx): un interruptor por tipo que actualiza `profiles.muted_notices` desde el navegador (por cuenta). No muestra nada si falta `NEXT_PUBLIC_VAPID_PUBLIC_KEY` o mientras comprueba. Estados:
 
 | Estado        | Cuándo                                                                                         | Qué muestra                                         |
 | ------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------- |
@@ -156,7 +157,8 @@ Sin `execute` para el cliente (`revoke ... from public, anon, authenticated`).
 | Función | Argumentos | Devuelve | Qué hace |
 | ------- | ---------- | -------- | -------- |
 | `notify` | `target uuid`, `notification_kind text`, `actor uuid`, `related_duel uuid default null` | nada | Borra los avisos de `target` con más de 1 día e inserta uno nuevo con el nombre de `actor`. La llaman `send_friend_request`, `respond_friend_request`, `answer_duel_question`, `surrender_duel`, `decline_duel`, `warn_duel_deadlines` e `invite_live_duel`. [friends_and_duels:60](../../supabase/migrations/20261016165743_friends_and_duels.sql#L60) |
-| `send_push` | ninguno (trigger) | `trigger` | Ver "Push", pasos 2 y 3. [push_notifications:66](../../supabase/migrations/20261018174952_push_notifications.sql#L66) |
+| `send_push` | ninguno (trigger) | `trigger` | Ver "Push", paso 1. Vigente en [`notice_preferences`](../../supabase/migrations/20261218013313_notice_preferences.sql). |
+| `push_to` | `target uuid`, `payload jsonb` | nada | Ver "Push", pasos 2 y 3. [`notice_preferences`](../../supabase/migrations/20261218013313_notice_preferences.sql) |
 | `warn_duel_deadlines` | ninguno | `integer` (avisos creados) | Ver "Aviso de plazo". [push_notifications:104](../../supabase/migrations/20261018174952_push_notifications.sql#L104) |
 
 - Trigger `notifications_send_push`: `after insert on notifications for each row when (new.kind in ('duel_turn', 'duel_deadline'))` ([L95](../../supabase/migrations/20261018174952_push_notifications.sql#L95)). Si añades un tipo con push, hay que recrearlo.
@@ -191,7 +193,8 @@ Sin `execute` para el cliente (`revoke ... from public, anon, authenticated`).
 
 - **pgTAP** [`push_notifications.test.sql`](../../supabase/tests/push_notifications.test.sql) (11 comprobaciones): alice se suscribe, solo se admiten endpoints `https://`, el cliente no lee `push_subscriptions`, un dispositivo pasa a la cuenta que lo registra, máximo 10 por cuenta conservando los más recientes, no se borra la suscripción de otra cuenta, `warn_duel_deadlines` avisa solo de los turnos que vencen en menos de 6 h, a quien le toca y con el nombre del rival, una sola vez por turno y otra en el turno siguiente.
 - **pgTAP** [`friends_duels.test.sql`](../../supabase/tests/friends_duels.test.sql) y [`live_duels.test.sql`](../../supabase/tests/live_duels.test.sql): el cliente no puede llamar a `notify`, cada uno ve solo sus avisos, y se crean `friend_request`, `friend_accepted`, `duel_turn` y `live_invite`.
-- Sin test: `send_push` (necesita el Vault y `pg_net`), la Edge Function, el service worker, `PushToggle`, `NotificationToasts`, la purga de 24 h, que el job de cron esté programado y los avisos `duel_finished`.
+- **pgTAP** [`notices.test.sql`](../../supabase/tests/notices.test.sql): crea los secretos del Vault y mira la cola de `pg_net` (`net.http_request_queue`, que se envía al confirmar): tipos apagados (solo los conocidos), el turno de duelo no llega a quien apagó `duels` y la carga lleva tipo, nombre e idioma.
+- Sin test: la Edge Function, el service worker, `PushToggle`, `NotificationToasts`, la purga de 24 h, que el job de cron esté programado y los avisos `duel_finished`.
 
 ## Detalles a tener en cuenta
 

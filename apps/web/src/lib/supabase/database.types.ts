@@ -553,6 +553,7 @@ export type Database = {
           created_at: string;
           id: string;
           locale: string;
+          muted_notices: string[];
           show_online: boolean;
           terms_accepted_at: string;
           terms_version: number;
@@ -566,6 +567,7 @@ export type Database = {
           created_at?: string;
           id: string;
           locale: string;
+          muted_notices?: string[];
           show_online?: boolean;
           terms_accepted_at?: string;
           terms_version: number;
@@ -578,6 +580,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           locale?: string;
+          muted_notices?: string[];
           show_online?: boolean;
           terms_accepted_at?: string;
           terms_version?: number;
@@ -1218,6 +1221,7 @@ export type Database = {
       };
       open_quick_match: { Args: Record<PropertyKey, never>; Returns: Json };
       presence_of: { Args: { target: string; viewer: string }; Returns: string };
+      push_to: { Args: { payload: Json; target: string }; Returns: undefined };
       question_hit_rate: { Args: { question_id: string }; Returns: number };
       remember_guest: {
         Args: { guest_avatar_id: string; guest_name: string };

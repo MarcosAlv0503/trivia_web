@@ -61,7 +61,7 @@ export default async function ProfilePage() {
         }}
       />
       <DevicePreferences />
-      <PushToggle />
+      <PushToggle userId={claims!.sub} muted={profile.muted_notices} />
       <OnlineToggle userId={claims!.sub} initial={profile.show_online} />
       <DeleteAccount />
       <LegalLinks />

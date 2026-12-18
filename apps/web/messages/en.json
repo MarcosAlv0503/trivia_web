@@ -355,7 +355,15 @@
   },
   "Push": {
     "title": "Notifications",
-    "description": "We'll notify you on this device when it's your turn in a duel and when your turn is about to run out.",
+    "description": "We'll notify you on this device about your duels, the daily challenge and your streak. Choose which ones your account gets.",
+    "types": {
+      "duels": "Duel turns and deadlines",
+      "nudges": "Nudges from your rivals",
+      "daily": "Daily challenge available",
+      "streak": "Streak in danger",
+      "friends": "Friends who beat you in the challenge"
+    },
+    "typesError": "Couldn't save. Please try again.",
     "enable": "Turn on notifications",
     "disable": "Turn off notifications",
     "unsupported": "This browser doesn't support notifications. On iPhone or iPad, first add the app to your Home Screen (Share, then “Add to Home Screen”) and open it from there.",

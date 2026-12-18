@@ -12,11 +12,12 @@ import {
   isPushSupported,
   savePushSubscription,
 } from "./push";
+import { NoticeTypes } from "./notice-types";
 
 type State = "loading" | "unsupported" | "denied" | "off" | "on";
 
-/** Activar o desactivar los avisos push en este dispositivo. */
-export function PushToggle() {
+/** Activar o desactivar los avisos push en este dispositivo y, activados, elegir qué tipos llegan a la cuenta. */
+export function PushToggle({ userId, muted }: { userId: string; muted: string[] }) {
   const t = useTranslations("Push");
   const [supabase] = useState(createClient);
   const [state, setState] = useState<State>("loading");
@@ -63,6 +64,7 @@ export function PushToggle() {
           {t(state === "on" ? "disable" : "enable")}
         </button>
       )}
+      {state === "on" && <NoticeTypes userId={userId} initial={muted} />}
     </section>
   );
 }

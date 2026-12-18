@@ -1,5 +1,5 @@
-// Envía los avisos push web de una notificación. La llama el trigger `notifications_send_push` (vía pg_net)
-// con el secreto compartido; el texto lo pone el service worker de la web (apps/web/src/app/sw.js) en el idioma
+// Envía los avisos push web de un jugador. La llama `push_to` (vía pg_net) con el secreto compartido y una carga
+// que se reenvía tal cual (sin userId); el texto lo pone el service worker de la web (apps/web/src/app/sw.js) en el idioma
 // del jugador.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
   if (req.headers.get("Authorization") !== `Bearer ${secret}`) {
     return new Response("unauthorized", { status: 401 });
   }
-  const { userId, kind, actorName, duelId, locale } = await req.json();
+  const { userId, ...message } = await req.json();
 
   const { data: subscriptions, error } = await supabase
     .from("push_subscriptions")
@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
     .eq("user_id", userId);
   if (error) return new Response(error.message, { status: 500 });
 
-  const payload = JSON.stringify({ kind, actorName, duelId, locale });
+  const payload = JSON.stringify(message);
   const results = await Promise.allSettled(
     subscriptions.map((s) =>
       webpush.sendNotification(

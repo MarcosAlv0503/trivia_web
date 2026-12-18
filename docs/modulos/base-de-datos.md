@@ -21,7 +21,7 @@ Los secretos del push viven en el Vault de Supabase con los nombres `push_functi
 
 | Tabla                                                         | Para qué                                                                 | Documento                                                      |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| `profiles`                                                    | Perfil de cada cuenta: nombre, avatar, idioma, XP, términos, `show_online` | [perfil.md](perfil.md)                                         |
+| `profiles`                                                    | Perfil de cada cuenta: nombre, avatar, idioma, XP, términos, `show_online`, `muted_notices` | [perfil.md](perfil.md)                                         |
 | `avatars`                                                     | Catálogo de avatares (datos, el dibujo vive en la web)                   | [perfil.md](perfil.md)                                         |
 | `guests`                                                      | Invitados locales del anfitrión                                          | [perfil.md](perfil.md)                                         |
 | `blocked_username_terms`                                      | Términos prohibidos en los nombres de usuario                            | [perfil.md](perfil.md)                                         |
@@ -97,7 +97,7 @@ Solo 5 tablas tienen permisos para el cliente (`authenticated`; `anon` no tiene 
 
 | Tabla           | Permisos                                                                                                                 | Políticas RLS                                         |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| `profiles`      | `select`; `insert (id, username, avatar_id, locale, terms_version)`; `update (username, avatar_id, locale, show_online)` | Lectura, creación y edición solo de la fila propia    |
+| `profiles`      | `select`; `insert (id, username, avatar_id, locale, terms_version)`; `update (username, avatar_id, locale, show_online, muted_notices)` | Lectura, creación y edición solo de la fila propia    |
 | `avatars`       | `select`                                                                                                                 | Solo los activos                                      |
 | `guests`        | `select`, `delete`                                                                                                       | Solo los propios                                      |
 | `notifications` | `select` (para Realtime)                                                                                                 | Solo los propios                                      |
@@ -197,7 +197,7 @@ Las funciones lanzan `raise exception '<mensaje>' using errcode = ..., hint = '<
 ## Realtime, push y vista interna
 
 - **Realtime.** La publicación `supabase_realtime` incluye `notifications` ([L55](../../supabase/migrations/20261016165743_friends_and_duels.sql#L55)) y `live_duels` ([L170](../../supabase/migrations/20261021141452_live_duels.sql#L170)). Realtime respeta RLS, así que cada cliente solo recibe sus filas. Realtime envía la fila entera, así que esas tablas no guardan nada secreto: las preguntas y respuestas del relámpago van en tablas aparte.
-- **Push.** Al insertar un aviso de tipo `duel_turn` o `duel_deadline` en `notifications`, el trigger `notifications_send_push` ([L95](../../supabase/migrations/20261018174952_push_notifications.sql#L95)) llama a `send_push`. Esta lee los dos secretos del Vault (si falta alguno, no hace nada) y llama a la Edge Function `push` con `pg_net`, de forma asíncrona y tras el commit. El resto de avisos, como la invitación al relámpago, no generan push. Ver [avisos-pwa-y-push.md](avisos-pwa-y-push.md).
+- **Push.** Al insertar un aviso de tipo `duel_turn` o `duel_deadline` en `notifications`, el trigger `notifications_send_push` ([L95](../../supabase/migrations/20261018174952_push_notifications.sql#L95)) llama a `send_push`, que (salvo que el destinatario los haya apagado) llama a `push_to`. Esta lee los dos secretos del Vault (si falta alguno, no hace nada) y llama a la Edge Function `push` con `pg_net`, de forma asíncrona y tras el commit. El resto de avisos, como la invitación al relámpago, no generan push. Ver [avisos-pwa-y-push.md](avisos-pwa-y-push.md).
 - **Vista [`question_answers`](../../supabase/migrations/20261021152204_question_stats.sql#L10)** (`security_invoker`): une las respuestas de los tres modos (tiempo agotado = fallo). La usan `category_stats`, `question_hit_rate` y `export_questions`. No tiene permisos para el cliente. Ver [progresion-y-estadisticas.md](progresion-y-estadisticas.md) y [preguntas.md](preguntas.md).
 - **Vista [`served_questions`](../../supabase/migrations/20261217161450_served_questions.sql)** (`security_invoker`): todo lo **servido** a cada cuenta en los tres modos (`player_id`, `question_id`, `served_at`; en la rápida y el reto, todas las rondas de sus partidas). Es el historial con el que `start_quick_match`, `spin_duel_round` e `invite_live_duel` evitan repetir preguntas. Cada rama filtra por jugador con su índice (`quick_matches_owner_idx`, `duel_plays_player_idx`, `live_duel_answers_player_idx`). No tiene permisos para el cliente. Ver [preguntas.md](preguntas.md).
 - **Ledger de XP.** `xp_events` guarda una fila por jugador y partida; `profiles.xp` es una copia del total para no sumarlo en cada lista. Solo lo escriben los triggers de fin de partida.
@@ -216,7 +216,7 @@ Cada función está documentada en el documento de su módulo. Leyenda: RPC = la
 | [reto-diario.md](reto-diario.md)                             | `start_daily_match`, `get_daily`, `close_started_daily`                                                                                                                                                                                                      | `ensure_daily_challenge`, `daily_today`, `daily_result`                                                                                                                       |
 | [amigos-y-duelo.md](amigos-y-duelo.md)                       | `search_players`, `send_friend_request`, `respond_friend_request`, `remove_friend`, `list_friends`, `touch_presence`, `start_duel`, `spin_duel_round`, `serve_duel_question`, `answer_duel_question`, `get_duel`, `list_duels`, `decline_duel`, `surrender_duel` | `are_friends`, `presence_of`, `can_decline_duel`, `duel_candidates`, `duel_next_action`, `duel_result`, `expire_duels`, `lock_active_duel`                                   |
 | [duelo-relampago.md](duelo-relampago.md)                     | `invite_live_duel`, `answer_live_invite`, `cancel_live_duel`, `get_live_duel`, `serve_live_question`, `answer_live_question`                                                                                                             | `live_busy`, `live_clock_end`, `live_ms`, `live_player_done`, `live_player_summary`, `live_points`, `settle_live_duels`                                                      |
-| [avisos-pwa-y-push.md](avisos-pwa-y-push.md)                 | `save_push_subscription`, `delete_push_subscription`                                                                                                                                                                                    | `notify`, `warn_duel_deadlines` (pg_cron); trigger `send_push`                                                                                                                |
+| [avisos-pwa-y-push.md](avisos-pwa-y-push.md)                 | `save_push_subscription`, `delete_push_subscription`                                                                                                                                                                                    | `notify`, `push_to`, `warn_duel_deadlines` (pg_cron); trigger `send_push`                                                                                                                |
 | [progresion-y-estadisticas.md](progresion-y-estadisticas.md) | `category_stats`                                                                                                                                                                                                                        | `grant_xp`, `xp_gain`; triggers `quick_match_grant_xp`, `duel_grant_xp`                                                                                                      |
 | [racha.md](racha.md) | `start_recovery_match` | `streak_counts`, `streak_run`, `streak_current`, `streak_best`, `streak_recoverable`; trigger `daily_streak_day` |
 | Este documento                                               | —                                                                                                                                                                                                                                       | `current_player_id`, `check_rate_limit`; trigger `rate_limit_trigger`                                                                                                        |
@@ -248,6 +248,7 @@ grep -l "function public.answer_quick_question" supabase/migrations/*.sql | tail
 | `close_started_daily`, `daily_streak_day`, `streak_current`                                      | `leaving_counts_as_failed`, `streak_days` | `streak_recovery`        |
 | `ensure_daily_challenge()` (ahora llama a `ensure_daily_challenge(date)`)                        | `daily_challenge`              | `streak_recovery`                   |
 | `serve_duel_question`                                                                            | `friends_and_duels`            | `leaving_counts_as_failed`          |
+| `send_push` | `push_notifications` | `notice_preferences` |
 | `duel_candidates`                                                                                | `friends_and_duels`            | `question_pipeline`                 |
 | `start_duel`, `duel_next_action`                                                                 | `friends_and_duels`            | `duel_round_count_and_limit`        |
 | `import_questions`                                                                               | `questions`                    | `question_pipeline`                 |
@@ -295,6 +296,7 @@ Nunca se edita una migración ya subida: cualquier cambio va en una nueva. Si re
 | 29  | [`20261218002334_streak_days`](../../supabase/migrations/20261218002334_streak_days.sql) | Racha diaria: días que cuentan (con el historial) y cálculo de la racha actual y la mejor. |
 | 30  | [`20261218003118_streak_recovery`](../../supabase/migrations/20261218003118_streak_recovery.sql) | Recuperar la racha con el reto de ayer; `get_daily` con la racha y la recuperación. |
 | 31  | [`20261218003642_shared_streak`](../../supabase/migrations/20261218003642_shared_streak.sql) | Racha compartida con cada amigo en `list_friends`. |
+| 32  | [`20261218013313_notice_preferences`](../../supabase/migrations/20261218013313_notice_preferences.sql) | Tipos de aviso push que se pueden apagar (`profiles.muted_notices`) y envío común `push_to`. |
 
 ## Trabajar con la base de datos
 
@@ -313,7 +315,7 @@ Para comprobar que producción coincide con el repo, compara `select version fro
 
 ## Tests (pgTAP)
 
-236 comprobaciones en [`supabase/tests`](../../supabase/tests). Se ejecutan con `pnpm db:test` y en el job `database` del CI, que levanta solo Postgres. Cada archivo trabaja dentro de una transacción que se deshace al final.
+320 comprobaciones en [`supabase/tests`](../../supabase/tests). Se ejecutan con `pnpm db:test` y en el job `database` del CI, que levanta solo Postgres. Cada archivo trabaja dentro de una transacción que se deshace al final.
 
 | Archivo                                                                               | Pruebas | Qué cubre                                                         |
 | ------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------- |
@@ -331,6 +333,7 @@ Para comprobar que producción coincide con el repo, compara `select version fro
 | [`retention_stats.test.sql`](../../supabase/tests/retention_stats.test.sql)            | 5       | Retención D1/D7                                                   |
 | [`streak.test.sql`](../../supabase/tests/streak.test.sql)                              | 15      | Racha diaria y compartida                                         |
 | [`streak_recovery.test.sql`](../../supabase/tests/streak_recovery.test.sql)            | 27      | Recuperar la racha con el reto de ayer                            |
+| [`notices.test.sql`](../../supabase/tests/notices.test.sql) | 5 | Tipos de aviso apagados, toques y avisos del ajolote |
 
 ## Detalles a tener en cuenta
 
