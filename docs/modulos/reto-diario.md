@@ -17,6 +17,7 @@ Las reglas aprobadas están en [CLAUDE.md](../../CLAUDE.md) ("Reto diario aproba
 | Intento | Uno por jugador y día, de una vez: no hay botón de salir. Si se deja a medias (cerrar, recargar, volver a la portada), al volver se cierra con lo que lleve: la pregunta que estaba en pantalla cuenta como fallada y las que no vio quedan sin responder (fallo en los cuadritos y 0 puntos, pero fuera de las estadísticas y del % de acierto). Da la XP de lo conseguido |
 | Día nuevo sin terminar | Queda incompleto: no se puede seguir, no da XP y no aparece |
 | XP | Como una rápida en solitario: 10 + la mitad de los puntos |
+| Racha | Terminarlo (también si se cierra al salir) hace que el día cuente para la racha ([racha.md](racha.md)) |
 | Estadísticas | Cuenta en las estadísticas por categoría y en el % de acierto de cada pregunta |
 | Preguntas vistas | Las preguntas se eligen igual para todos, sin mirar el historial de nadie, pero las servidas cuentan como vistas: los demás modos las evitan después (vista `served_questions`, [preguntas.md](preguntas.md)) |
 | Amigos | "Tus amigos hoy": los amigos aceptados que ya lo han terminado hoy, ordenados por puntos. Solo se ven cuando tú también lo has terminado |
@@ -85,6 +86,7 @@ La partida del reto es una fila de `quick_matches` con estas diferencias respect
 - `daily_day` (`date`, FK a `daily_challenges.day`) con el día del reto; `difficulty` nula; `player_count = 1`. Lo exige el check `quick_matches_daily_check` ([migración](../../supabase/migrations/20261021155309_daily_challenge.sql#L18)): o bien `daily_day` es nulo y hay `difficulty`, o hay `daily_day`, `difficulty` nula y un solo jugador.
 - Índice único parcial `quick_matches_daily_idx (daily_day, owner_id) where daily_day is not null` ([L26](../../supabase/migrations/20261021155309_daily_challenge.sql#L26)): un intento por jugador y día. También sirve para buscar los resultados de los amigos.
 - Sus rondas (`quick_match_rounds`) se crean con las 7 preguntas del reto, en su orden, y un `answer_order` barajado **por jugador**.
+- Al terminar, el trigger `quick_matches_streak_day` apunta el día en `streak_days` ([racha.md](racha.md)).
 - Todo lo demás (reloj, puntos, `finished_at`, trigger de XP, límite de 60 partidas por hora, vista `question_answers`) es el de la rápida.
 
 ### Funciones

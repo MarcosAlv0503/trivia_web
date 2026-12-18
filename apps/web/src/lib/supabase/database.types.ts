@@ -903,6 +903,22 @@ export type Database = {
         };
         Relationships: [];
       };
+      streak_days: {
+        Row: {
+          day: string;
+          player_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          day: string;
+          player_id: string;
+        };
+        Update: {
+          day?: string;
+          player_id?: string;
+        };
+        Relationships: [];
+      };
       xp_events: {
         Row: {
           amount: number;
@@ -1244,6 +1260,9 @@ export type Database = {
         Args: { extended_time?: boolean; guest_ids?: string[]; match_difficulty: string };
         Returns: string;
       };
+      streak_best: { Args: { player: string }; Returns: number };
+      streak_counts: { Args: { a: string; b: string; d: string }; Returns: boolean };
+      streak_current: { Args: { a: string; b?: string }; Returns: number };
       surrender_duel: { Args: { duel_id: string }; Returns: undefined };
       touch_presence: { Args: { is_busy: boolean }; Returns: undefined };
       warn_duel_deadlines: { Args: Record<PropertyKey, never>; Returns: number };

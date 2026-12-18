@@ -36,6 +36,7 @@ Describe cómo funciona el código, módulo a módulo: reglas, flujo, tablas, RP
 **Progresión y avisos**
 
 - [Progresión y estadísticas](modulos/progresion-y-estadisticas.md): XP, niveles, títulos y estadísticas por categoría.
+- [Racha](modulos/racha.md): días seguidos terminando el reto diario.
 - [Avisos, PWA y push](modulos/avisos-pwa-y-push.md): avisos in-app, app instalable, push web y aviso de plazo.
 
 ## Guías y diseños

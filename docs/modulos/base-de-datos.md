@@ -38,6 +38,7 @@ Los secretos del push viven en el Vault de Supabase con los nombres `push_functi
 | `notifications`                                               | Avisos in-app (purga perezosa de los de más de 24 h)                     | [avisos-pwa-y-push.md](avisos-pwa-y-push.md)                   |
 | `push_subscriptions`                                          | Dispositivos suscritos al push web                                       | [avisos-pwa-y-push.md](avisos-pwa-y-push.md)                   |
 | `xp_events`                                                   | Ledger de XP: una fila por jugador y partida                             | [progresion-y-estadisticas.md](progresion-y-estadisticas.md)   |
+| `streak_days`                                                 | Días en que cada jugador terminó el reto (racha)                         | [racha.md](racha.md)                                           |
 | `rate_limits`                                                 | Contadores de los límites de peticiones                                  | Este documento                                                 |
 
 ## Relaciones
@@ -216,6 +217,7 @@ Cada función está documentada en el documento de su módulo. Leyenda: RPC = la
 | [duelo-relampago.md](duelo-relampago.md)                     | `invite_live_duel`, `answer_live_invite`, `cancel_live_duel`, `get_live_duel`, `serve_live_question`, `answer_live_question`                                                                                                             | `live_busy`, `live_clock_end`, `live_ms`, `live_player_done`, `live_player_summary`, `live_points`, `settle_live_duels`                                                      |
 | [avisos-pwa-y-push.md](avisos-pwa-y-push.md)                 | `save_push_subscription`, `delete_push_subscription`                                                                                                                                                                                    | `notify`, `warn_duel_deadlines` (pg_cron); trigger `send_push`                                                                                                                |
 | [progresion-y-estadisticas.md](progresion-y-estadisticas.md) | `category_stats`                                                                                                                                                                                                                        | `grant_xp`, `xp_gain`; triggers `quick_match_grant_xp`, `duel_grant_xp`                                                                                                      |
+| [racha.md](racha.md) | — | `streak_counts`, `streak_current`, `streak_best`; trigger `daily_streak_day` |
 | Este documento                                               | —                                                                                                                                                                                                                                       | `current_player_id`, `check_rate_limit`; trigger `rate_limit_trigger`                                                                                                        |
 
 ### Funciones redefinidas: cuál es la versión vigente
@@ -287,6 +289,7 @@ Nunca se edita una migración ya subida: cualquier cambio va en una nueva. Si re
 | 26  | [`20261217161842_quick_extended_time`](../../supabase/migrations/20261217161842_quick_extended_time.sql) | Tiempo ampliado (30 s) en la rápida; la partida guarda su tiempo por pregunta. |
 | 27  | [`20261217171821_leaving_counts_as_failed`](../../supabase/migrations/20261217171821_leaving_counts_as_failed.sql) | Salir a mitad: en los duelos la pregunta en pantalla cuenta como fallada; el reto diario se cierra. |
 | 28  | [`20261217174337_answer_marks`](../../supabase/migrations/20261217174337_answer_marks.sql) | Cajas de resultado de cada pregunta junto a los puntos (rápida, duelo y relámpago). |
+| 29  | [`20261218002334_streak_days`](../../supabase/migrations/20261218002334_streak_days.sql) | Racha diaria: días que cuentan (con el historial) y cálculo de la racha actual y la mejor. |
 
 ## Trabajar con la base de datos
 
@@ -321,6 +324,7 @@ Para comprobar que producción coincide con el repo, compara `select version fro
 | [`daily_challenge.test.sql`](../../supabase/tests/daily_challenge.test.sql)            | 17      | Reto diario                                                       |
 | [`push_notifications.test.sql`](../../supabase/tests/push_notifications.test.sql)      | 11      | Suscripciones push y aviso de plazo                               |
 | [`retention_stats.test.sql`](../../supabase/tests/retention_stats.test.sql)            | 5       | Retención D1/D7                                                   |
+| [`streak.test.sql`](../../supabase/tests/streak.test.sql)                              | 11      | Racha diaria                                                      |
 
 ## Detalles a tener en cuenta
 
