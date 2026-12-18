@@ -171,6 +171,7 @@ Las funciones lanzan `raise exception '<mensaje>' using errcode = ..., hint = '<
 | `question_unavailable` | pregunta no disponible                                     | `answer_quick_question`, `answer_duel_question`, `answer_live_question`           | [live-game.tsx](../../apps/web/src/features/live/live-game.tsx)                                                                                                                        |
 | `match_finished`       | partida terminada                                          | `serve_quick_question`                                                            | —                                                                                                                                                                                      |
 | `daily_expired`        | reto caducado                                              | `serve_quick_question`                                                            | —                                                                                                                                                                                      |
+| `recovery_unavailable` | no se puede recuperar la racha                             | `start_recovery_match`                                                            | —                                                                                                                                                                                      |
 | `not_friends`          | solo puedes retar a tus amigos                             | `start_duel`, `invite_live_duel`                                                  | [start-duel.ts](../../apps/web/src/features/duel/start-duel.ts), [live/invite.ts](../../apps/web/src/features/live/invite.ts)                                                           |
 | `too_many_duels`       | ya tenéis 3 duelos en curso                                | `start_duel`                                                                      | [start-duel.ts](../../apps/web/src/features/duel/start-duel.ts)                                                                                                                        |
 | `not_your_action`      | no te toca girar                                           | `spin_duel_round`, `serve_duel_question`, `decline_duel`                          | —                                                                                                                                                                                      |
@@ -217,7 +218,7 @@ Cada función está documentada en el documento de su módulo. Leyenda: RPC = la
 | [duelo-relampago.md](duelo-relampago.md)                     | `invite_live_duel`, `answer_live_invite`, `cancel_live_duel`, `get_live_duel`, `serve_live_question`, `answer_live_question`                                                                                                             | `live_busy`, `live_clock_end`, `live_ms`, `live_player_done`, `live_player_summary`, `live_points`, `settle_live_duels`                                                      |
 | [avisos-pwa-y-push.md](avisos-pwa-y-push.md)                 | `save_push_subscription`, `delete_push_subscription`                                                                                                                                                                                    | `notify`, `warn_duel_deadlines` (pg_cron); trigger `send_push`                                                                                                                |
 | [progresion-y-estadisticas.md](progresion-y-estadisticas.md) | `category_stats`                                                                                                                                                                                                                        | `grant_xp`, `xp_gain`; triggers `quick_match_grant_xp`, `duel_grant_xp`                                                                                                      |
-| [racha.md](racha.md) | — | `streak_counts`, `streak_current`, `streak_best`; trigger `daily_streak_day` |
+| [racha.md](racha.md) | `start_recovery_match` | `streak_counts`, `streak_run`, `streak_current`, `streak_best`, `streak_recoverable`; trigger `daily_streak_day` |
 | Este documento                                               | —                                                                                                                                                                                                                                       | `current_player_id`, `check_rate_limit`; trigger `rate_limit_trigger`                                                                                                        |
 
 ### Funciones redefinidas: cuál es la versión vigente
@@ -238,12 +239,14 @@ grep -l "function public.answer_quick_question" supabase/migrations/*.sql | tail
 | `get_quick_match` (4)                                                                            | `quick_matches`                | `answer_marks`                      |
 | `answer_live_question`, `live_player_summary`                                                    | `live_duels`                   | `answer_marks`                      |
 | `list_friends` (3)                                                                               | `friends_and_duels`            | `live_duels`                        |
-| `serve_quick_question` (5)                                                                       | `quick_matches`                | `leaving_counts_as_failed`          |
+| `serve_quick_question` (6)                                                                       | `quick_matches`                | `streak_recovery`                   |
 | `serve_live_question`                                                                            | `live_duels`                   | `leaving_counts_as_failed`          |
 | `start_quick_match` (5; desde la 5, con `extended_time`)                                         | `quick_matches`                | `quick_extended_time`               |
 | `spin_duel_round`                                                                                | `friends_and_duels`            | `served_questions`                  |
 | `invite_live_duel`                                                                               | `live_duels`                   | `served_questions`                  |
-| `get_daily`                                                                                      | `daily_challenge`              | `daily_better_than`                 |
+| `get_daily` (3)                                                                                  | `daily_challenge`              | `streak_recovery`                   |
+| `close_started_daily`, `daily_streak_day`, `streak_current`                                      | `leaving_counts_as_failed`, `streak_days` | `streak_recovery`        |
+| `ensure_daily_challenge()` (ahora llama a `ensure_daily_challenge(date)`)                        | `daily_challenge`              | `streak_recovery`                   |
 | `serve_duel_question`                                                                            | `friends_and_duels`            | `leaving_counts_as_failed`          |
 | `duel_candidates`                                                                                | `friends_and_duels`            | `question_pipeline`                 |
 | `start_duel`, `duel_next_action`                                                                 | `friends_and_duels`            | `duel_round_count_and_limit`        |
@@ -290,6 +293,7 @@ Nunca se edita una migración ya subida: cualquier cambio va en una nueva. Si re
 | 27  | [`20261217171821_leaving_counts_as_failed`](../../supabase/migrations/20261217171821_leaving_counts_as_failed.sql) | Salir a mitad: en los duelos la pregunta en pantalla cuenta como fallada; el reto diario se cierra. |
 | 28  | [`20261217174337_answer_marks`](../../supabase/migrations/20261217174337_answer_marks.sql) | Cajas de resultado de cada pregunta junto a los puntos (rápida, duelo y relámpago). |
 | 29  | [`20261218002334_streak_days`](../../supabase/migrations/20261218002334_streak_days.sql) | Racha diaria: días que cuentan (con el historial) y cálculo de la racha actual y la mejor. |
+| 30  | [`20261218003118_streak_recovery`](../../supabase/migrations/20261218003118_streak_recovery.sql) | Recuperar la racha con el reto de ayer; `get_daily` con la racha y la recuperación. |
 
 ## Trabajar con la base de datos
 
@@ -325,6 +329,7 @@ Para comprobar que producción coincide con el repo, compara `select version fro
 | [`push_notifications.test.sql`](../../supabase/tests/push_notifications.test.sql)      | 11      | Suscripciones push y aviso de plazo                               |
 | [`retention_stats.test.sql`](../../supabase/tests/retention_stats.test.sql)            | 5       | Retención D1/D7                                                   |
 | [`streak.test.sql`](../../supabase/tests/streak.test.sql)                              | 11      | Racha diaria                                                      |
+| [`streak_recovery.test.sql`](../../supabase/tests/streak_recovery.test.sql)            | 27      | Recuperar la racha con el reto de ayer                            |
 
 ## Detalles a tener en cuenta
 

@@ -15,7 +15,7 @@ Las reglas aprobadas están en [CLAUDE.md](../../CLAUDE.md) ("Reto diario aproba
 | Qué preguntas entran | Jugables (`is_playable`) y con traducción a todos los idiomas de la app (hoy `es` y `en`). Dentro de cada categoría: primero la de la dificultad que toca; entre esas, la que nunca salió en un reto o hace más tiempo que no sale; desempate al azar |
 | Tiempo y puntos | Como la rápida: 15 s por pregunta; acierto 10, +5 en menos de 3 s o +2 en menos de la mitad del tiempo; el % de jugadores que aciertan, igual |
 | Intento | Uno por jugador y día, de una vez: no hay botón de salir. Si se deja a medias (cerrar, recargar, volver a la portada), al volver se cierra con lo que lleve: la pregunta que estaba en pantalla cuenta como fallada y las que no vio quedan sin responder (fallo en los cuadritos y 0 puntos, pero fuera de las estadísticas y del % de acierto). Da la XP de lo conseguido |
-| Día nuevo sin terminar | Queda incompleto: no se puede seguir, no da XP y no aparece |
+| Día nuevo sin terminar | Queda incompleto: no se puede seguir, no da XP y no aparece. Si al día siguiente se ofrece recuperar la racha, la recuperación sigue esa misma partida ([racha.md](racha.md)) |
 | XP | Como una rápida en solitario: 10 + la mitad de los puntos |
 | Racha | Terminarlo (también si se cierra al salir) hace que el día cuente para la racha ([racha.md](racha.md)) |
 | Estadísticas | Cuenta en las estadísticas por categoría y en el % de acierto de cada pregunta |
@@ -96,12 +96,12 @@ Todas con `search_path = ''`. Definidas en [daily_challenge](../../supabase/migr
 | Función | Argumentos | Devuelve | Quién la llama | Qué hace |
 | --- | --- | --- | --- | --- |
 | `daily_today()` ([L29](../../supabase/migrations/20261021155309_daily_challenge.sql#L29)) | ninguno | `date` | Las demás funciones del reto | `(now() at time zone 'Europe/Madrid')::date`. `stable`. Sin `execute` para el cliente |
-| `ensure_daily_challenge()` ([L43](../../supabase/migrations/20261021155309_daily_challenge.sql#L43)) | ninguno | fila de `daily_challenges` | `start_daily_match` y `get_daily` | Devuelve el reto de hoy; si no existe, lo crea (ver abajo). `security definer`. Sin `execute` para el cliente |
+| `ensure_daily_challenge()` ([L43](../../supabase/migrations/20261021155309_daily_challenge.sql#L43)) | ninguno | fila de `daily_challenges` | `start_daily_match` y `get_daily` | Devuelve el reto de hoy; si no existe, lo crea (ver abajo). Desde [streak_recovery](../../supabase/migrations/20261218003118_streak_recovery.sql) llama a `ensure_daily_challenge(date)`, que hace lo mismo para cualquier día (la recuperación de la racha la usa con ayer). `security definer`. Sin `execute` para el cliente |
 | `start_daily_match()` ([L104](../../supabase/migrations/20261021155309_daily_challenge.sql#L104)) | ninguno | `uuid` (id de la partida) | Server action `startDaily` | Empieza o retoma el reto de hoy del jugador. `security definer` |
 | `daily_result(m, viewer_locale)` ([L148](../../supabase/migrations/20261021155309_daily_challenge.sql#L148)) | `m quick_matches`, `viewer_locale text` | `jsonb` | `get_daily` | Resultado de una partida del reto. `stable`. Sin `execute` para el cliente |
-| `get_daily()` ([vigente](../../supabase/migrations/20261217161014_daily_better_than.sql)) | ninguno | `jsonb` | Portada, `/daily` y `/daily/image` | Número del reto, partida del jugador (con `betterThan` si la ha terminado) y amigos que ya lo terminaron. `security definer`; `execute` para `authenticated`. Primera versión en [daily_challenge L172](../../supabase/migrations/20261021155309_daily_challenge.sql#L172) |
-| `serve_quick_question(match_id)` ([vigente](../../supabase/migrations/20261217171821_leaving_counts_as_failed.sql)) | `match_id uuid` | `jsonb` | `QuickGame` | Rechaza un reto de un día pasado (`daily_expired`) y una partida terminada aunque le queden rondas, como un reto cerrado (`match_finished`). El resto, igual que en el [modo rápido](modo-rapido.md) |
-| `close_started_daily()` ([definición](../../supabase/migrations/20261217171821_leaving_counts_as_failed.sql)) | ninguno | `boolean` (si lo ha cerrado) | Portada y `QuickGame` con `daily` | Si el reto de hoy del jugador está sin terminar y tiene alguna pregunta servida: la servida sin responder cuenta como fallada (0 puntos), las no servidas se quedan sin responder y fija `finished_at` (XP). `security definer`; `execute` para `authenticated` |
+| `get_daily()` ([vigente](../../supabase/migrations/20261218003118_streak_recovery.sql)) | ninguno | `jsonb` | Portada, `/daily` y `/daily/image` | Número del reto, partida del jugador (con `betterThan` si la ha terminado), amigos que ya lo terminaron, racha (`streak`) y recuperación (`recovery`, [racha.md](racha.md)). `security definer`; `execute` para `authenticated`. Primera versión en [daily_challenge L172](../../supabase/migrations/20261021155309_daily_challenge.sql#L172) |
+| `serve_quick_question(match_id)` ([vigente](../../supabase/migrations/20261218003118_streak_recovery.sql)) | `match_id uuid` | `jsonb` | `QuickGame` | Rechaza un reto de un día pasado (`daily_expired`), salvo la recuperación de la racha empezada hoy, y una partida terminada aunque le queden rondas, como un reto cerrado (`match_finished`). El resto, igual que en el [modo rápido](modo-rapido.md) |
+| `close_started_daily()` ([vigente](../../supabase/migrations/20261218003118_streak_recovery.sql)) | ninguno | `boolean` (si ha cerrado alguno) | Portada y `QuickGame` con `daily` | Lo mismo para la recuperación de la racha empezada hoy ([racha.md](racha.md)). Si el reto de hoy del jugador está sin terminar y tiene alguna pregunta servida: la servida sin responder cuenta como fallada (0 puntos), las no servidas se quedan sin responder y fija `finished_at` (XP). `security definer`; `execute` para `authenticated` |
 
 `start_daily_match` y `get_daily` tienen `execute` solo para `authenticated`.
 
@@ -127,7 +127,9 @@ Todas con `search_path = ''`. Definidas en [daily_challenge](../../supabase/migr
 { number,
   match: null o { score, correct, rounds: [{ categoryId, name, color, correct }], id, finished, xp: { gained, total } o null,
            betterThan (solo terminada): entero o null },
-  friends: [{ score, correct, rounds, id, username, avatarId, xp }] }
+  friends: [{ score, correct, rounds, id, username, avatarId, xp }],
+  streak: { current, best, today },
+  recovery: null o { number, days, match, saved } }   (ver racha.md)
 ```
 
 - `rounds[].correct` es `null` hasta responder; `name` va en el idioma de quien mira (no en el de la partida del amigo).

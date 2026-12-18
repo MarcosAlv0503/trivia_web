@@ -846,6 +846,7 @@ export type Database = {
           locale: string;
           owner_id: string;
           player_count: number;
+          recovered_at: string | null;
           time_limit_ms: number;
         };
         ComputedFields: never;
@@ -858,6 +859,7 @@ export type Database = {
           locale: string;
           owner_id: string;
           player_count: number;
+          recovered_at?: string | null;
           time_limit_ms?: number;
         };
         Update: {
@@ -869,6 +871,7 @@ export type Database = {
           locale?: string;
           owner_id?: string;
           player_count?: number;
+          recovered_at?: string | null;
           time_limit_ms?: number;
         };
         Relationships: [
@@ -1086,21 +1089,37 @@ export type Database = {
         };
         Returns: string;
       };
-      ensure_daily_challenge: {
-        Args: Record<PropertyKey, never>;
-        Returns: {
-          created_at: string;
-          day: string;
-          number: number;
-          question_ids: string[];
-        };
-        SetofOptions: {
-          from: "*";
-          to: "daily_challenges";
-          isOneToOne: true;
-          isSetofReturn: false;
-        };
-      };
+      ensure_daily_challenge:
+        | {
+            Args: Record<PropertyKey, never>;
+            Returns: {
+              created_at: string;
+              day: string;
+              number: number;
+              question_ids: string[];
+            };
+            SetofOptions: {
+              from: "*";
+              to: "daily_challenges";
+              isOneToOne: true;
+              isSetofReturn: false;
+            };
+          }
+        | {
+            Args: { challenge_day: string };
+            Returns: {
+              created_at: string;
+              day: string;
+              number: number;
+              question_ids: string[];
+            };
+            SetofOptions: {
+              from: "*";
+              to: "daily_challenges";
+              isOneToOne: true;
+              isSetofReturn: false;
+            };
+          };
       expire_duels: { Args: { uid: string }; Returns: undefined };
       export_questions: { Args: Record<PropertyKey, never>; Returns: Json };
       file_question_report: {
@@ -1260,9 +1279,12 @@ export type Database = {
         Args: { extended_time?: boolean; guest_ids?: string[]; match_difficulty: string };
         Returns: string;
       };
+      start_recovery_match: { Args: Record<PropertyKey, never>; Returns: string };
       streak_best: { Args: { player: string }; Returns: number };
       streak_counts: { Args: { a: string; b: string; d: string }; Returns: boolean };
       streak_current: { Args: { a: string; b?: string }; Returns: number };
+      streak_recoverable: { Args: { player: string }; Returns: boolean };
+      streak_run: { Args: { a: string; b: string; last: string }; Returns: number };
       surrender_duel: { Args: { duel_id: string }; Returns: undefined };
       touch_presence: { Args: { is_busy: boolean }; Returns: undefined };
       warn_duel_deadlines: { Args: Record<PropertyKey, never>; Returns: number };

@@ -55,7 +55,7 @@ $$;
 -- El reto de hoy -----------------------------------------------------------------------------------
 set local role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
-select is(public.get_daily(), '{"number": 2, "match": null, "friends": []}'::jsonb,
+select is(public.get_daily() - 'streak' - 'recovery', '{"number": 2, "match": null, "friends": []}'::jsonb,
   'sin empezar: número del reto (cuenta desde el primero) y sin partida');
 
 reset role;

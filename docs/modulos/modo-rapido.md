@@ -124,6 +124,7 @@ Una fila por partida, rápida o de reto diario.
 | `created_at` | `timestamptz` | `now()` |
 | `finished_at` | `timestamptz` | `null` hasta responder la última pregunta |
 | `daily_day` | `date` | `null` en partidas normales; en el reto diario, su día (FK a `daily_challenges.day`). Añadida en [daily_challenge](../../supabase/migrations/20261021155309_daily_challenge.sql#L18) |
+| `recovered_at` | `timestamptz` | Solo en el reto: cuándo empezó la recuperación de la racha con el reto de ayer; `null` en el resto. Añadida en [streak_recovery](../../supabase/migrations/20261218003118_streak_recovery.sql) ([racha.md](racha.md)) |
 | `time_limit_ms` | `integer` | Tiempo por pregunta: 15000 (por defecto; las partidas anteriores y los retos) o 30000 (tiempo ampliado). Añadida en [quick_extended_time](../../supabase/migrations/20261217161842_quick_extended_time.sql) |
 
 - **Restricciones**: `quick_matches_daily_check` (con `daily_day` nulo, `difficulty` es obligatoria; con `daily_day`, `difficulty` es nula y `player_count = 1`) y `quick_matches_time_limit_check` (`time_limit_ms` 15000 o 30000; en el reto, 15000).
@@ -170,7 +171,7 @@ Todas con `search_path = ''`. Las que llama el cliente tienen `execute` solo par
 | --- | --- | --- | --- | --- |
 | `start_quick_match` ([vigente](../../supabase/migrations/20261217161842_quick_extended_time.sql)) | `match_difficulty text`, `guest_ids uuid[] default '{}'`, `extended_time boolean default false` | `uuid` (id de la partida) | Server action `startQuickMatch` | Valida sesión, perfil e invitados; crea la partida (con `time_limit_ms` 30000 si `extended_time`), los jugadores (anfitrión en el asiento 0, invitados desde el 1 en el orden recibido) y las `7 x jugadores` rondas |
 | `get_quick_match` ([vigente](../../supabase/migrations/20261217174337_answer_marks.sql)) | `match_id uuid` | `jsonb`, o `null` si no existe o no es suya | `QuickGame` (al empezar y al terminar) | Estado de la partida: jugadores con puntos, aciertos y el resultado de cada una de sus preguntas (`results`, por `answer_mark`; tras cada respuesta `QuickGame` actualiza la suya con `markOf`), siguiente posición por jugar y XP. `stable` |
-| `serve_quick_question` ([vigente](../../supabase/migrations/20261217171821_leaving_counts_as_failed.sql)) | `match_id uuid` | `jsonb` | `QuickGame` | Sirve la primera pregunta sin responder y arranca su reloj (una sola vez) |
+| `serve_quick_question` ([vigente](../../supabase/migrations/20261218003118_streak_recovery.sql)) | `match_id uuid` | `jsonb` | `QuickGame` | Sirve la primera pregunta sin responder y arranca su reloj (una sola vez) |
 | `answer_quick_question` ([vigente](../../supabase/migrations/20261217161842_quick_extended_time.sql)) | `match_id uuid`, `question_position integer`, `choice integer` (nulo = tiempo agotado) | `jsonb` | `QuickGame` | Registra y puntúa la respuesta, revela la correcta y cierra la partida si era la última |
 | `open_quick_match` ([definición](../../supabase/migrations/20261217155847_open_quick_match.sql)) | ninguno | `jsonb` (lo mismo que `get_quick_match`) o `null` | Portada | La rápida más reciente de la cuenta (`daily_day is null`, por `created_at`), solo si `finished_at` es nulo y empezó hace menos de 24 h. Usa el índice `quick_matches_owner_idx`. `stable` |
 | `report_quick_question` ([definición](../../supabase/migrations/20261018173937_question_reports_and_admin.sql#L43)) | `match_id uuid`, `question_position integer`, `reason text` | `void` | `QuickGame` | Solo preguntas **ya respondidas** de una partida propia (así no se reporta para ver la correcta). Delega en `file_question_report` (un reporte por jugador y pregunta, 30 al día): ver [contenido-y-admin.md](contenido-y-admin.md) |
@@ -197,7 +198,7 @@ Errores (`raise exception`; el cliente lee `error.hint`):
 | `demasiadas peticiones` | `P0001`, hint `rate_limited` | Más de 60 partidas en una hora (trigger) |
 | `partida no encontrada` | `P0002` | `serve`/`answer` de una partida inexistente o ajena |
 | `partida terminada` | `P0001`, hint `match_finished` | `serve_quick_question` sin rondas pendientes o de una partida terminada (un reto cerrado al salir) |
-| `reto caducado` | `P0001`, hint `daily_expired` | `serve_quick_question` de un reto de un día pasado ([reto-diario.md](reto-diario.md)) |
+| `reto caducado` | `P0001`, hint `daily_expired` | `serve_quick_question` de un reto de un día pasado, salvo la recuperación de la racha empezada hoy ([reto-diario.md](reto-diario.md), [racha.md](racha.md)) |
 | `pregunta no disponible` | `P0001`, hint `question_unavailable` | Responder una pregunta inexistente, no servida o ya respondida |
 | `respuesta no válida` | `23514` | `choice` fuera de `0 .. respuestas - 1` |
 | `pregunta no encontrada` | `P0002` | `report_quick_question` de una pregunta sin responder o ajena |
